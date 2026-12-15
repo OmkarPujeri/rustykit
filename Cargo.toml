@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rustykit-core",
+    "crates/engine-detect",
+    "crates/engine-data",
+    "crates/engine-dev",
+    "crates/engine-text",
+    "crates/engine-crypto",
+    "crates/engine-image",
+    "crates/engine-pdf",
+    "crates/engine-archive",
+    "crates/engine-barcodes",
+    "crates/engine-media",
+    "crates/engine-calc",
+    "crates/engine-cad",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["OmkarPujeri <omkarpujeri1604@gmail.com>"]
+license = "MIT"
+repository = "https://github.com/OmkarPujeri/rustykit"
+description = "Fast, privacy-first, offline-first desktop utility suite with 551 native Rust tools"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+rayon = "1.10"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+walkdir = "2.5"
+tempfile = "3.14"

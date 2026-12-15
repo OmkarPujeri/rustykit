@@ -1,0 +1,25 @@
+# Dependencies & Build Artifacts
+target/
+**/target/
+node_modules/
+ui/node_modules/
+ui/dist/
+src-tauri/gen/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Env & Local Secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Temporary test outputs
+*.log
+*.tsbuildinfo
