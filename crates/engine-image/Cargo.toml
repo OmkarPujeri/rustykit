@@ -1,0 +1,23 @@
+[package]
+name = "engine-image"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+rustykit-core = { path = "../rustykit-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rayon = { workspace = true }
+image = "0.25"
+kamadak-exif = "0.5"
+resvg = "0.44"
+ico = "0.4"
+gif = "0.13"
+base64 = "0.22"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+ab_glyph = "0.2"
+
+[dev-dependencies]
+tempfile = { workspace = true }

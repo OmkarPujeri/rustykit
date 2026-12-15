@@ -1,0 +1,19 @@
+[package]
+name = "engine-archive"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+rustykit-core = { path = "../rustykit-core" }
+zip = "2.2"
+walkdir = { workspace = true }
+sha2 = "0.10"
+hex = "0.4"
+serde = { workspace = true }
+serde_json = { workspace = true }
+rayon = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

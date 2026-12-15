@@ -1,0 +1,19 @@
+[package]
+name = "engine-barcodes"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+rustykit-core = { path = "../rustykit-core" }
+qrcode = "0.14"
+barcoders = "2.0"
+image = "0.25"
+rqrr = "0.9"
+base64 = "0.22"
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
