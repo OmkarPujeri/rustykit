@@ -1,0 +1,18 @@
+[package]
+name = "engine-detect"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+rustykit-core = { path = "../rustykit-core" }
+infer = "0.16"
+zip = "2.2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+hex = "0.4"
+
+[dev-dependencies]
+tempfile = { workspace = true }
