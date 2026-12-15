@@ -1,0 +1,31 @@
+[package]
+name = "engine-crypto"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+rustykit-core = { path = "../rustykit-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+aes-gcm = "0.10"
+pbkdf2 = { version = "0.12", features = ["hmac"] }
+hmac = "0.12"
+sha2 = "0.10"
+sha1 = "0.10"
+md-5 = "0.10"
+totp-rs = { version = "5.6", features = ["otpauth"] }
+ed25519-dalek = { version = "2.1", features = ["rand_core", "pkcs8", "pem"] }
+p256 = { version = "0.13", features = ["pkcs8", "pem"] }
+rsa = { version = "0.9", features = ["pem"] }
+pkcs8 = { version = "0.10", features = ["pem"] }
+ssh-key = { version = "0.6", features = ["ed25519", "rsa", "rand_core", "encryption"] }
+rand = "0.8"
+hex = "0.4"
+base64 = "0.22"
+uuid = { version = "1.11", features = ["v4", "v7"] }
+zeroize = "1.8"
+
+[dev-dependencies]
+tempfile = { workspace = true }
