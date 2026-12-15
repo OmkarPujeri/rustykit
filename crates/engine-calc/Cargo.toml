@@ -1,0 +1,15 @@
+[package]
+name = "engine-calc"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+rustykit-core = { path = "../rustykit-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+chrono-tz = { workspace = true }
+rand = "0.8"
+num-bigint = "0.4"
