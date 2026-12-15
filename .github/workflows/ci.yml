@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-check-and-test:
+    name: Rust Workspace (Clippy & Test)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Prepare placeholder dist for Tauri check
+        shell: bash
+        run: mkdir -p ui/dist && touch ui/dist/index.html
+      - name: Run cargo clippy
+        run: cargo clippy --workspace --all-targets
+      - name: Run cargo test
+        run: cargo test --workspace
+
+  ui-build:
+    name: Studio UI (TypeScript & Vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Install UI dependencies
+        run: npm --prefix ui ci
+      - name: Build UI
+        run: npm --prefix ui run build

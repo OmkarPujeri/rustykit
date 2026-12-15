@@ -1,0 +1,76 @@
+name: Release Desktop Installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: false
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    name: Build & Package (${{ matrix.label }})
+    runs-on: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS Apple Silicon (arm64)
+            platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+          - label: macOS Intel (x64)
+            platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+          - label: Windows (x64)
+            platform: windows-latest
+            args: ""
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: npm --prefix ui ci
+
+      - name: Build Tauri installers (.dmg / .exe / .msi)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: .
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.0' }}
+          releaseName: "rustyKit ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v0.1.0' }}"
+          releaseBody: |
+            ## Downloads
+            - **macOS (Apple Silicon / M1–M4):** `*_aarch64.dmg`
+            - **macOS (Intel):** `*_x64.dmg`
+            - **Windows (64-bit):** `*-setup.exe` (NSIS) or `*.msi`
+
+            > **First-launch note (unsigned builds):**
+            > - **macOS:** Drag `rustyKit.app` to Applications, then run `xattr -cr /Applications/rustyKit.app` if Gatekeeper warns about an unidentified developer.
+            > - **Windows:** Click **More info → Run anyway** if SmartScreen prompts.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
