@@ -1,0 +1,42 @@
+[package]
+name = "rustykit"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description.workspace = true
+
+[lib]
+name = "rustykit_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+base64 = "0.22"
+serde = { workspace = true }
+serde_json = { workspace = true }
+rustykit-core = { path = "../crates/rustykit-core" }
+engine-detect = { path = "../crates/engine-detect" }
+engine-data = { path = "../crates/engine-data" }
+engine-dev = { path = "../crates/engine-dev" }
+engine-text = { path = "../crates/engine-text" }
+engine-crypto = { path = "../crates/engine-crypto" }
+engine-image = { path = "../crates/engine-image" }
+engine-pdf = { path = "../crates/engine-pdf" }
+engine-archive = { path = "../crates/engine-archive" }
+engine-barcodes = { path = "../crates/engine-barcodes" }
+engine-media = { path = "../crates/engine-media" }
+engine-calc = { path = "../crates/engine-calc" }
+engine-cad = { path = "../crates/engine-cad" }
+
+[dev-dependencies]
+tempfile = { workspace = true }
