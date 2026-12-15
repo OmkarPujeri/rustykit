@@ -1,0 +1,17 @@
+[package]
+name = "engine-pdf"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+rustykit-core = { path = "../rustykit-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rayon = { workspace = true }
+lopdf = "0.34"
+flate2 = "1.0"
+image = "0.25"
+base64 = "0.22"
+tempfile = { workspace = true }
