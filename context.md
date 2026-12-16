@@ -11,8 +11,11 @@
 - **Verification Snapshot:**
   - `cargo test --workspace`: **62/62 tests passing** (including `execute_all_551_catalog_tools_end_to_end` — 533/533 locally runnable tools passed, 0 failures; 13 optional external CLI tools, 4 live hardware capture, 1 offline-guarded `http-client`; plus `compress_real_image_pdf_reduces_size_and_stays_valid`).
   - `cargo clippy --workspace --all-targets`: 0 errors.
-  - `npm --prefix ui run build`: 0 TypeScript / Vite errors.
-  - Built macOS Apple Silicon `.dmg` verified (`~16.98 MiB`).
+  - `npm --prefix ui run build`: 0 TypeScript / Vite errors; chunks split into `catalog`, `contracts`, `react`, `icons`.
+  - `npm --prefix ui run audit:contracts`: **551/551 tool contracts resolved**, 0 engine-default gaps, 0 duplicate ownership; writes `docs/ui-audit.md`.
+  - Playwright browser preview: all **551 tool routes** mounted, 0 console errors; Home/tool/category/palette/pipeline checked in dark and light themes.
+  - Built macOS Apple Silicon `.dmg` verified (`~16.98 MiB`) before the UI overhaul; desktop real-file smoke pass still pending.
+- **UI Overhaul:** Completed 2026-12-16 (see `What Is Completed → Branding & Studio UI`).
 - **Disk Hygiene:** `target/` (~20 GB) cleaned via `cargo clean` after push; rebuild anytime with `cargo test --workspace` or `npx @tauri-apps/cli build --bundles dmg`.
 
 ---
@@ -36,12 +39,13 @@
    - `engine-media` / `engine-archive`: sanitized temp suffixes, strict zip-slip containment, Windows `.exe` discovery.
 5. **Branding & Studio UI (`ui/`, `src-tauri/icons/`):**
    - Cropped rustyKit logo into 32-bit RGBA Tauri icons (`icon.icns`, `icon.ico`, `32x32`, `128x128`, `128x128@2x`), `ui/public/rustykit-logo.png`, and `docs/assets/rustykit-logo.png`.
-   - Palette aligned to logo: obsidian dark (`#090B0F` / `#0D1016` / `#131820`) + forged copper accent (`#EA5E2B` dark / `#D14D1E` light).
-   - **Clean Drop Zone (`ui/src/components/DropZoneHome.tsx`):** Removed SHA-256 hash, hex magic bytes, `stage1-magic`, confidence bars, and `%` badges. Shows a simple file bar and plain action cards.
-   - **Clean Tool Workspace (`ui/src/components/ToolWorkspace.tsx`, `ui/src/lib/toolSchemas.ts`):** Mode-aware dynamic controls, collapsed Advanced drawer, clean output cards with native `save_base64_file`, `save_base64_files_to_dir`, and `reveal_in_folder` commands.
-   - Updated Pipeline Builder icon to `Waypoints`.
+   - **UI overhaul (2026-12-16):** neutral obsidian design system with one copper accent, shared primitives (`ui/src/components/ui.tsx`), hash routing (`#/`, `#/tool/:slug`, `#/cat/:Category`, `#/pipeline`), a rebuilt tool workbench (`ToolWorkspace` + `ToolInput` + `ToolFields` + `ToolResult`), neutral Home/Category/Command Palette, and schema-driven Pipeline steps.
+   - **All 551 tool modes now have explicit UI contracts** (`ui/src/lib/contracts/*`, `ui/src/lib/toolContract.ts`) with Rust-verified parameter keys. `npm --prefix ui run audit:contracts` resolves 551/551, writes `docs/ui-audit.md`, and fails on gaps/duplicates. Fixed business generators to use `document_number/from_name/to_name/items/...`.
+   - Browser preview now imports the real `crates/rustykit-core/src/catalog.json` (shared source of truth) and a local text/extension detector; the stale fallback catalog and old `toolSchemas.ts` were removed.
+   - Output rendering (`ui/src/lib/resultView.ts`) adds table rendering, metric pills, image/audio/video/SVG previews, save-all, copy, and cross-platform "Show in folder".
 6. **Build Config (`src-tauri/tauri.conf.json`):**
    - `beforeDevCommand` / `beforeBuildCommand` use `{ "script": "npm run dev|build", "cwd": "../ui" }` so builds work from repo root or `src-tauri/`.
+   - `ui/vite.config.ts` allows the repo root for the shared catalog and splits chunks (`catalog`, `contracts`, `react`, `icons`) for a clean production build.
 
 ---
 
@@ -60,9 +64,23 @@ When ready to go open source, review/finalize those files, add a Contributing/Li
 
 ## Planned Next Steps (When Resuming)
 1. **Manual end-to-end UX pass on top daily tools:** Test real-world PDFs (scanned, Canva/Figma exports, multi-page invoices), images (PNG/WebP/HEIC), audio/video, and archives in the built `.dmg`.
-2. **Expand per-tool clean schemas (`ui/src/lib/toolSchemas.ts`):** Add tailored, iLovePDF-style controls for more frequently used PDF, Image, Data, and Media tools so every popular tool feels bespoke.
+2. **Per-tool contract polish:** Contracts exist for all 551 modes and are engine-verified at the key level; continue tightening labels, defaults, and result renderers for the most-used PDF/Image/Data/Media tools after real-file UX testing. Regenerate `docs/ui-audit.md` with `npm --prefix ui run audit:contracts` after changes.
 3. **Optional Windows verification:** Run `cargo test --workspace` and `npx @tauri-apps/cli build` on Windows to verify `.exe`/`.msi` packaging and optional CLI sidecars (`qpdf`, `pdftoppm`, `ffmpeg`, `soffice`).
 4. **Open-source launch prep (when ready):** Finalize `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, tag `v0.1.0` to trigger `.github/workflows/release.yml` for automated macOS/Windows installers.
+
+---
+
+## UI Verification Cheat Sheet
+```bash
+# Contract coverage + per-tool audit table
+npm --prefix ui run audit:contracts
+
+# TypeScript + production build
+npm --prefix ui run build
+
+# Browser preview (real 551-tool catalog)
+npm --prefix ui run dev
+```
 
 ---
 
