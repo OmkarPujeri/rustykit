@@ -98,6 +98,18 @@ pub fn save_doc(doc: &mut Document) -> KitResult<Vec<u8>> {
         doc.trailer.remove(stale_key);
     }
 
+    // Remove old XRef / ObjStm / Linearized container objects that lopdf skips when writing
+    // a classic Cross-Reference Table, otherwise /Size exceeds the highest written object ID
+    // and strict validators like `qpdf --check` emit a warning.
+    doc.objects.retain(|_, obj| {
+        obj.type_name()
+            .map(|name| !matches!(name, "ObjStm" | "XRef" | "Linearized"))
+            .unwrap_or(true)
+    });
+    let highest_id = doc.objects.keys().map(|(id, _)| *id).max().unwrap_or(0);
+    doc.max_id = highest_id;
+    doc.trailer.set("Size", Object::Integer((highest_id + 1) as i64));
+
     let mut buf = Vec::new();
     doc.save_to(&mut buf)
         .map_err(|e| KitError::ExecutionFailed(format!("Failed to serialize PDF: {e}")))?;

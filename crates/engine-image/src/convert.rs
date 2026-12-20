@@ -129,7 +129,7 @@ pub fn svg_to_png(params: &Value) -> KitResult<Value> {
         .map(crate::util::parse_hex_color)
         .transpose()?;
 
-    let (svg_bytes, ref_path) = if let Some(svg_code) = opt_str(params, &["svg", "content"]) {
+    let (svg_bytes, ref_path) = if let Some(svg_code) = opt_str(params, &["svg", "content", "input", "text"]) {
         let out_fallback = PathBuf::from("svg_render.svg");
         (svg_code.as_bytes().to_vec(), out_fallback)
     } else {
