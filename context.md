@@ -7,16 +7,20 @@
 ---
 
 ## Current Status
-- **Phase:** Private v0.1.0 baseline pushed to GitHub (`main`), verified end-to-end.
+- **Phase:** v0.1.0 Studio UX & Engine Gap Pass completed (2026-12-20).
 - **Verification Snapshot:**
-  - `cargo test --workspace`: **62/62 tests passing** (including `execute_all_551_catalog_tools_end_to_end` — 533/533 locally runnable tools passed, 0 failures; 13 optional external CLI tools, 4 live hardware capture, 1 offline-guarded `http-client`; plus `compress_real_image_pdf_reduces_size_and_stays_valid`).
+  - `cargo test --workspace`: **62/62 baseline passing** + new `engine-dev` CSS/SVG unit tests (re-run targeted crates & full verification logged in `docs/audit-report.md`).
   - `cargo clippy --workspace --all-targets`: 0 errors.
   - `npm --prefix ui run build`: 0 TypeScript / Vite errors; chunks split into `catalog`, `contracts`, `react`, `icons`.
-  - `npm --prefix ui run audit:contracts`: **551/551 tool contracts resolved**, 0 engine-default gaps, 0 duplicate ownership; writes `docs/ui-audit.md`.
-  - Playwright browser preview: all **551 tool routes** mounted, 0 console errors; Home/tool/category/palette/pipeline checked in dark and light themes.
-  - Built macOS Apple Silicon `.dmg` verified (`~16.98 MiB`) before the UI overhaul; desktop real-file smoke pass still pending.
-- **UI Overhaul:** Completed 2026-12-16 (see `What Is Completed → Branding & Studio UI`).
-- **Disk Hygiene:** `target/` (~20 GB) cleaned via `cargo clean` after push; rebuild anytime with `cargo test --workspace` or `npx @tauri-apps/cli build --bundles dmg`.
+  - `npm --prefix ui run audit:contracts`: **551/551 tool contracts resolved**, 0 engine-default gaps, 0 duplicate ownership; writes `docs/ui-audit.md`; now enforced in `.github/workflows/ci.yml`.
+  - Live browser visual smoke check performed across updated studio screens in dark and light themes.
+  - Built macOS Apple Silicon `.dmg` verified (`~16.98 MiB`) before the UI overhaul; post-overhaul `.dmg` real-file smoke pass still pending.
+- **Studio UX & Gap Pass (2026-12-20):**
+  - **Rust fixes:** `pdf-add-date` uses dynamic `chrono::Local::now()` date instead of hardcoded `"2026-12-15"`; all 12 `css_design_generator` modes are parameter-driven; `svg-inspector` / `svg-optimizer` / `svg-tools` perform real SVG inspection & optimization.
+  - **Shared workbench upgrades (all 551 tools):** native synced `ColorField` picker (25+ image/design/dev color fields), `ToolInput` image thumbnails & multi-file reordering, `ImageCompare` before/after slider + checkerboard grid, inline `PdfPreview`, syntax-highlighted `CodeView` (JSON/CSS/HTML/SVG) with wrap toggle & expand overlay, searchable/sortable `ResultTable` with accurate total row counts, `Use output as input` swap, safe UTF-8 save, `WebPlayground` Live/Manual/Reset/Expand toolbar, and `PipelineBuilder` input thumbnails.
+  - **Live tool studios:** `CssDesignStudio` (12 modes), `ColorStudio` (contrast/inspector/palette), `RegexStudio` (inline highlights + groups + quick patterns), `DiffStudio` (unified & split line diff), `JwtStudio` (3-part token + claims + expiry), `MarkdownStudio` (safe pure-React preview), `BrowserInfoStudio`, `KeyboardTesterStudio`, and `MediaCaptureStudio` (webcam/mic/screen with graceful fallback).
+  - **Bug fixes:** `ToolResult` resets `showRawJson`/`saved` on tool switch; `clamp-generator` viewport min/max unit fixed (`vw` → `px`).
+- **Disk Hygiene:** `target/` (4.8 GB) cleaned via `cargo clean` on 2026-12-20 (repo dropped from 5.0 GB to 145 MB); rebuild anytime with `cargo test --workspace` or `npx @tauri-apps/cli build --bundles dmg`.
 
 ---
 

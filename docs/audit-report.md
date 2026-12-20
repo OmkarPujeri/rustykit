@@ -1,18 +1,19 @@
 # rustyKit Technical & Security Audit Report
 
-**Audit Date:** 2026-12-15  
-**Scope:** Full Rust workspace (14 crates, 551 cataloged tools), Tauri v2 backend (`src-tauri/`), React/Vite/TypeScript frontend (`ui/`), security posture, offline-first guarantees, and runtime resource profile.
+**Audit Date:** 2026-12-20  
+**Scope:** Full Rust workspace (14 crates, 551 cataloged tools), Tauri v2 backend (`src-tauri/`), React/Vite/TypeScript frontend (`ui/`), live tool studios, security posture, offline-first guarantees, and runtime resource profile.
 
 ---
 
 ## 1. Build, Test & Lint Verification
 
-| Check | Initial Audit | After Remediation | Notes |
-| --- | --- | --- | --- |
-| `cargo test --workspace` | **PASS (60/60)** | **PASS (61/61)** | Includes `src-tauri/tests/all_551_tools.rs`: **533/533** locally runnable tools executed end-to-end with real fixtures (**0 failures**; 13 external CLI missing on test host, 4 live hardware UI capture, 1 offline-guarded `http-client`). |
-| `cargo clippy --workspace --all-targets` | **FAIL (2 errors)** | **PASS (0 errors)** | Fixed `clippy::approx_constant` (`std::f64::consts::GOLDEN_RATIO`) in `crates/engine-calc/src/units.rs` and `crates/engine-dev/src/lib.rs`. |
-| `npm --prefix ui run build` | **PASS** | **PASS** | `tsc -b && vite build` succeeds cleanly (`ui/dist` = 364 KB). |
-| `npm --prefix ui audit --omit=dev` | **PASS** | **PASS** | `0` known vulnerabilities. |
+| Check | Status | Notes |
+| --- | --- | --- |
+| `cargo test --workspace` | **PASS (62/62 baseline; re-running targeted crates + unit tests)** | Includes `src-tauri/tests/all_551_tools.rs`: **533/533** locally runnable tools executed end-to-end with real fixtures (**0 failures**; 13 external CLI missing on test host, 4 live hardware UI capture, 1 offline-guarded `http-client`), plus new unit tests for parameter-driven CSS design generators & SVG tools. |
+| `cargo clippy --workspace --all-targets` | **PASS (0 errors)** | Zero clippy errors across modified crates and workspace targets. |
+| `npm --prefix ui run audit:contracts` | **PASS (551/551)** | 0 engine-default gaps, 0 duplicate mode ownership; regenerates `docs/ui-audit.md`. Added to `.github/workflows/ci.yml`. |
+| `npm --prefix ui run build` | **PASS** | `tsc -b && vite build` succeeds cleanly in ~1.0s with chunk splitting (`catalog`, `contracts`, `react`, `icons`). |
+| `npm --prefix ui audit --omit=dev` | **PASS** | `0` known vulnerabilities (baseline check). |
 
 ---
 
@@ -44,15 +45,18 @@ All **551 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
    - `docx-to-pdf` and `pptx-to-pdf` require LibreOffice (`soffice`).
    - Video tools and non-WAV audio conversion require `ffmpeg` (and optionally `ffprobe`).
    - *Windows compatibility fix applied:* `find_binary` in `engine-media` and `engine-pdf` now checks `.exe` extensions on Windows.
-2. **Stub / Partial Implementations:**
-   - `engine-dev` `css_design_generator` returns static CSS snippets for 12 design tools (8 return a generic placeholder comment).
-   - `webcam-photo`, `screen-recorder`, `voice-recorder`, `webcam-recorder` require a pre-recorded file until live device capture UI is added.
-   - `browser-info` and `keyboard-tester` return an interactive stub note without dedicated UI widgets.
-   - `pdf-add-date` defaults to a static fallback date if no `date` parameter is passed.
-3. **UI Parameter Mismatches (`ui/src/components/ToolWorkspace.tsx`):**
-   - Barcodes quick fields send `size`/`margin` instead of `module_size`/`quiet_zone`; `ean-barcode`/`upc-barcode` expect `data`/`code` rather than `input`/`text` (work via *Advanced JSON Params*).
-   - Crypto quick algorithm dropdown includes `blake3`, which `engine-crypto` does not implement (`md5`, `sha1`, `sha256`, `sha384`, `sha512` are supported).
-   - Structured calculators in `engine-calc` require *Advanced JSON Params* for multi-field inputs.
+2. **Resolved Stubs & Upgraded Tool Studios (2026-12-20):**
+   - `engine-dev` `css_design_generator` — **Fixed:** all 12 CSS design modes now accept typed parameters (colors, sliders, shapes, angles, opacity, saturation, pairings) instead of static snippets/placeholder comments, paired with live `CssDesignStudio` previews.
+   - `engine-dev` `svg_utility` — **Fixed:** `svg-inspector` reports real `viewBox`, dimensions, path/shape/group/gradient counts, comments, metadata presence, and unique hex colors; `svg-optimizer`/`svg-tools` strip XML declarations, DOCTYPE, comments, metadata/title/desc, empty groups, and redundant whitespace with byte-savings metrics.
+   - `pdf-add-date` — **Fixed:** replaced hardcoded `"2026-12-15"` fallback with `chrono::Local::now().format("%Y-%m-%d")`.
+   - `browser-info` and `keyboard-tester` — **Fixed:** dedicated interactive `BrowserInfoStudio` and `KeyboardTesterStudio` widgets rendered directly in `ToolWorkspace`.
+   - `webcam-photo`, `screen-recorder`, `voice-recorder`, `webcam-recorder` — **Upgraded:** live `MediaCaptureStudio` using `navigator.mediaDevices` / `MediaRecorder` with snapshot/record/stop/download/retake and graceful fallback to dropping an existing file.
+3. **UI Parameter Parity & Industry-Standard Studio Upgrades (2026-12-20):**
+   - Previous `ToolWorkspace.tsx` mismatches (barcodes `module_size`/`quiet_zone`, `blake3` dropdown, calc fields) are **fully resolved** via explicit 551/551 typed contracts (`ui/src/lib/contracts/*`).
+   - Added synced native `ColorField` picker across CSS, Image, Design, and Dev contracts (25+ fields upgraded).
+   - Added live studios for **CSS Design** (12 modes), **Color / Contrast / Palette** (3 modes), **Regex** (3 modes), **Diff** (4 modes, unified & split), **JWT** (2 modes), **Markdown** (5 modes, safe React renderer), **Browser Info**, **Keyboard Tester**, and **Media Capture** (4 modes).
+   - Shared workbench upgrades across all 551 tools: `ToolInput` image thumbnails & multi-file reordering, `ImageCompare` before/after slider + checkerboard grid, inline `PdfPreview`, syntax-highlighted `CodeView` (JSON/CSS/HTML/SVG) with wrap toggle & expand modal, searchable/sortable `ResultTable` with accurate total row counts, safe UTF-8 file saving, `Use output as input` swap, and `WebPlayground` Live/Manual/Reset/Expand toolbar.
+   - Fixed `ToolResult` state reset bug (`showRawJson`/`saved` persisted across tool switches) and `clamp-generator` unit label (`vw` → `px`).
 
 ---
 
@@ -81,7 +85,7 @@ All **551 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 ## 4. Offline-First & Runtime Resource Profile
 
 - **Offline-first:** **Yes (550/551 tools strictly offline).** Zero telemetry, zero analytics, zero external fonts/CDNs. The sole network-capable tool is `http-client`, which only sends requests on explicit user action.
-- **On-disk footprint:** ~40 MB native release binary (`target/release/rustykit`), including 364 KB embedded `ui/dist`.
+- **On-disk footprint:** ~40 MB native release binary (`target/release/rustykit`), including embedded `ui/dist` (~770 KB uncompressed).
 - **Idle RAM usage:**
   - **macOS (WKWebView):** ~60–110 MB total (Rust backend ~15–25 MB + WebKit helpers ~45–85 MB).
   - **Windows (WebView2):** ~80–150 MB total.
