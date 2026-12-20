@@ -25,6 +25,8 @@ struct Fixtures {
     wav2: String,
     mp4: Option<String>,
     dxf_file: String,
+    docx_file: String,
+    pptx_file: String,
     jwt_token: String,
 }
 
@@ -162,6 +164,29 @@ impl Fixtures {
         let minimal_dxf = "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0.0\n20\n0.0\n11\n100.0\n21\n50.0\n0\nENDSEC\n0\nEOF\n";
         fs::write(&dxf_file, minimal_dxf).unwrap();
 
+        let docx_file = root.join("sample.docx");
+        {
+            use std::io::Write;
+            let f = fs::File::create(&docx_file).unwrap();
+            let mut z = zip::ZipWriter::new(f);
+            let opt = zip::write::SimpleFileOptions::default();
+            z.start_file("word/document.xml", opt).unwrap();
+            z.write_all(br#"<w:document><w:body><w:p><w:r><w:t>Sample DOCX paragraph</w:t></w:r></w:p></w:body></w:document>"#).unwrap();
+            z.finish().unwrap();
+        }
+        let pptx_file = root.join("sample.pptx");
+        {
+            use std::io::Write;
+            let f = fs::File::create(&pptx_file).unwrap();
+            let mut z = zip::ZipWriter::new(f);
+            let opt = zip::write::SimpleFileOptions::default();
+            z.start_file("ppt/presentation.xml", opt).unwrap();
+            z.write_all(br#"<p:presentation/>"#).unwrap();
+            z.start_file("ppt/slides/slide1.xml", opt).unwrap();
+            z.write_all(br#"<p:sld><a:t>Sample PPTX Slide</a:t></p:sld>"#).unwrap();
+            z.finish().unwrap();
+        }
+
         let jwt_val = dispatch_tool(
             "jwt-generator",
             json!({ "payload": { "sub": "audit", "role": "dev" }, "secret": "test-secret" }),
@@ -187,6 +212,8 @@ impl Fixtures {
             wav2: wav2.to_string_lossy().to_string(),
             mp4,
             dxf_file: dxf_file.to_string_lossy().to_string(),
+            docx_file: docx_file.to_string_lossy().to_string(),
+            pptx_file: pptx_file.to_string_lossy().to_string(),
             jwt_token,
         }
     }
@@ -442,7 +469,8 @@ fn build_params(tool: &ToolDefinition, fx: &Fixtures) -> Value {
             "text-to-pdf" | "markdown-to-pdf" | "html-to-pdf" => {
                 json!({ "text": "# Hello\n\nBody text.", "output_path": fx.out_file(&format!("{slug}.pdf")) })
             }
-            "docx-to-pdf" | "pptx-to-pdf" => json!({ "input_path": fx.txt1 }),
+            "docx-to-pdf" => json!({ "input_path": fx.docx_file, "output_path": fx.out_file("docx.pdf") }),
+            "pptx-to-pdf" => json!({ "input_path": fx.pptx_file, "output_path": fx.out_file("pptx.pdf") }),
             "invoice-generator" | "receipt-generator" | "quote-generator" | "purchase-order"
             | "proforma-invoice" | "bill-generator" | "expense-report" | "packing-slip"
             | "credit-note" => {
@@ -481,7 +509,6 @@ fn build_params(tool: &ToolDefinition, fx: &Fixtures) -> Value {
             "video-resize" => json!({ "input_path": fx.mp4.as_deref().unwrap_or(&fx.wav1), "width": 32, "height": 32 }),
             "video-crop" => json!({ "input_path": fx.mp4.as_deref().unwrap_or(&fx.wav1), "width": 32, "height": 32, "x": 0, "y": 0 }),
             "video-frames" | "video-thumbnails" => json!({ "input_path": fx.mp4.as_deref().unwrap_or(&fx.wav1), "max_frames": 2, "count": 2 }),
-            "webcam-photo" | "screen-recorder" | "voice-recorder" | "webcam-recorder" => json!({}),
             _ => json!({ "input_path": fx.mp4.as_deref().unwrap_or(&fx.wav1) }),
         },
         EngineId::WebPlayground => json!({ "input": "<div>Hello</div>" }),
@@ -601,11 +628,10 @@ fn execute_all_551_catalog_tools_end_to_end() {
     let fx = Fixtures::create();
     let reg = ToolRegistry::global();
     let all = reg.all();
-    assert_eq!(all.len(), 551, "Expected 551 tools in catalog");
+    assert_eq!(all.len(), 547, "Expected 547 tools in catalog");
 
     let mut passed_by_engine: BTreeMap<String, usize> = BTreeMap::new();
     let mut external_missing: Vec<(String, String)> = Vec::new();
-    let mut live_capture_ui: Vec<String> = Vec::new();
     let mut skipped_network: Vec<String> = Vec::new();
     let mut failures: Vec<(String, String, String)> = Vec::new();
 
@@ -635,14 +661,6 @@ fn execute_all_551_catalog_tools_end_to_end() {
             Err(KitError::ExternalToolMissing(msg)) => {
                 external_missing.push((tool.slug.clone(), msg));
             }
-            Err(KitError::UnsupportedFormat(msg))
-                if matches!(
-                    tool.slug.as_str(),
-                    "webcam-photo" | "screen-recorder" | "voice-recorder" | "webcam-recorder"
-                ) && msg.contains("captures live hardware") =>
-            {
-                live_capture_ui.push(tool.slug.clone());
-            }
             Err(err) => {
                 failures.push((
                     format!("{:?}", tool.engine),
@@ -654,7 +672,7 @@ fn execute_all_551_catalog_tools_end_to_end() {
     }
 
     let total_passed: usize = passed_by_engine.values().sum();
-    println!("\n================ 551-TOOL AUDIT RESULTS ================");
+    println!("\n================ 547-TOOL AUDIT RESULTS ================");
     println!("Total catalog tools        : {}", all.len());
     println!("PASSED (executed OK)       : {total_passed}");
     for (eng, cnt) in &passed_by_engine {
@@ -663,10 +681,6 @@ fn execute_all_551_catalog_tools_end_to_end() {
     println!("EXTERNAL BINARY MISSING    : {}", external_missing.len());
     for (slug, msg) in &external_missing {
         println!("  - {slug}: {msg}");
-    }
-    println!("LIVE CAPTURE (UI hardware) : {}", live_capture_ui.len());
-    for slug in &live_capture_ui {
-        println!("  - {slug}");
     }
     println!("OFFLINE-SAFE GUARDED NET   : {}", skipped_network.len());
     println!("UNEXPECTED FAILURES        : {}", failures.len());

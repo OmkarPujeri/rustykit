@@ -9,29 +9,29 @@
 ## Current Status
 - **Phase:** v0.1.0 Studio UX & Engine Gap Pass completed (2026-12-20).
 - **Verification Snapshot:**
-  - `cargo test --package rustykit --test all_551_tools`: **544/551 tools passed** with `poppler`, `qpdf`, and `ffmpeg` installed and **real output / magic-byte validation** (0 failures; 2 need LibreOffice `soffice`, 4 live hardware capture, 1 offline-guarded `http-client`).
-  - `cargo test --package rustykit --test deep_audit`: **4/4 suites passed** (`qpdf --check` 0 warnings, `pdfinfo`, `ffprobe`, exact image dimensions, NIST hashes, AES-256-GCM + 256 KB binary round-trip, QR gen→scan, JWT, messy CSV, JSON flatten→unflatten, Unicode ZIP, local `127.0.0.1` HTTP mock).
-  - **Real bugs caught & fixed by `deep_audit`:** pruned skipped `XRef`/`ObjStm`/`Linearized` objects in `engine-pdf` `save_doc` so trailer `/Size` strictly matches highest written object ID (eliminates `qpdf --check` warnings); added `input`/`text` key support to `engine-image` `svg_to_png`.
+  - `cargo test --package rustykit --test all_551_tools`: **546/547 tools passed** (**72/72 PDF**, **0 external binary missing**, 0 failures; 1 offline-guarded `http-client`, also live-tested in `deep_audit`).
+  - `cargo test --package rustykit --test deep_audit`: **5/5 suites passed** (adds scanned noisy PDFs, AES-256 owner-restricted PDF auto-unlock via `qpdf`, `.docx` detection precision & native offline PDF fallback, EXIF detect→strip verification, WebP/AVIF conversions & filters).
+  - **Desktop UX & Bug Pass (2026-12-20):** removed blanket `Advanced` accordion from `ToolWorkspace`, converted the 4 capture tools to clean standalone studios (no file-upload panel), cleaned 14 stale `"browser"` descriptions in `catalog.json`, fixed `.docx` suggesting `pptx-to-pdf`, added pure-Rust offline `.docx`/`.pptx` → PDF fallback, added AES-256 empty-password `qpdf` auto-unlock in `load_doc`, and formatted `http-client` JSON bodies cleanly in `ToolResult`.
   - `cargo test -p engine-pdf -p engine-dev`: **PASS** (`4/4` `engine-dev`, `7/7` `engine-pdf`).
   - `cargo clippy --workspace --all-targets`: 0 errors.
   - `npm --prefix ui run build`: 0 TypeScript / Vite errors; chunks split into `catalog`, `contracts`, `react`, `icons`.
-  - `npm --prefix ui run audit:contracts`: **551/551 tool contracts resolved**, 0 engine-default gaps, 0 duplicate ownership; writes `docs/ui-audit.md`; now enforced in `.github/workflows/ci.yml`.
+  - `npm --prefix ui run audit:contracts`: **547/547 tool contracts resolved**, 0 engine-default gaps, 0 duplicate ownership; writes `docs/ui-audit.md`; now enforced in `.github/workflows/ci.yml`.
   - Live browser visual smoke check performed across updated studio screens in dark and light themes.
   - Built macOS Apple Silicon `.dmg` verified (`~16.98 MiB`) before the UI overhaul; post-overhaul `.dmg` real-file smoke pass still pending.
 - **Studio UX & Gap Pass (2026-12-20):**
   - **Rust fixes:** `pdf-add-date` uses dynamic `chrono::Local::now()` date instead of hardcoded `"2026-12-15"`; all 12 `css_design_generator` modes are parameter-driven; `svg-inspector` / `svg-optimizer` / `svg-tools` perform real SVG inspection & optimization.
-  - **Shared workbench upgrades (all 551 tools):** native synced `ColorField` picker (25+ image/design/dev color fields), `ToolInput` image thumbnails & multi-file reordering, `ImageCompare` before/after slider + checkerboard grid, inline `PdfPreview`, syntax-highlighted `CodeView` (JSON/CSS/HTML/SVG) with wrap toggle & expand overlay, searchable/sortable `ResultTable` with accurate total row counts, `Use output as input` swap, safe UTF-8 save, `WebPlayground` Live/Manual/Reset/Expand toolbar, and `PipelineBuilder` input thumbnails.
-  - **Live tool studios:** `CssDesignStudio` (12 modes), `ColorStudio` (contrast/inspector/palette), `RegexStudio` (inline highlights + groups + quick patterns), `DiffStudio` (unified & split line diff), `JwtStudio` (3-part token + claims + expiry), `MarkdownStudio` (safe pure-React preview), `BrowserInfoStudio`, `KeyboardTesterStudio`, and `MediaCaptureStudio` (webcam/mic/screen with graceful fallback).
+  - **Shared workbench upgrades (all 547 tools):** native synced `ColorField` picker (25+ image/design/dev color fields), `ToolInput` image thumbnails & multi-file reordering, `ImageCompare` before/after slider + checkerboard grid, inline `PdfPreview`, syntax-highlighted `CodeView` (JSON/CSS/HTML/SVG) with wrap toggle & expand overlay, searchable/sortable `ResultTable` with accurate total row counts, `Use output as input` swap, safe UTF-8 save, `WebPlayground` Live/Manual/Reset/Expand toolbar, and `PipelineBuilder` input thumbnails.
+  - **Live tool studios:** `CssDesignStudio` (12 modes), `ColorStudio` (contrast/inspector/palette), `RegexStudio` (inline highlights + groups + quick patterns), `DiffStudio` (unified & split line diff), `JwtStudio` (3-part token + claims + expiry), `MarkdownStudio` (safe pure-React preview), `BrowserInfoStudio`, and `KeyboardTesterStudio`. (The 4 hardware capture tools `webcam-photo`, `screen-recorder`, `voice-recorder`, and `webcam-recorder` were cleanly removed for `v0.1.0`.)
   - **Bug fixes:** `ToolResult` resets `showRawJson`/`saved` on tool switch; `clamp-generator` viewport min/max unit fixed (`vw` → `px`).
 - **Disk Hygiene:** `target/` (4.8 GB) cleaned via `cargo clean` on 2026-12-20 (repo dropped from 5.0 GB to 145 MB); rebuild anytime with `cargo test --workspace` or `npx @tauri-apps/cli build --bundles dmg`.
 
 ---
 
 ## What Is Completed
-1. **Core Architecture & 551-Tool Registry (`crates/rustykit-core`):**
-   - Complete `catalog.json` covering 551 tools across 12 native Rust engine crates + 3 sandboxed web playgrounds.
+1. **Core Architecture & 547-Tool Registry (`crates/rustykit-core`):**
+   - Complete `catalog.json` covering 547 tools across 12 native Rust engine crates + 3 sandboxed web playgrounds.
 2. **12 Native Rust Engine Crates (`crates/engine-*`):**
-   - `engine-detect` (3), `engine-data` (48), `engine-dev` (109), `engine-text` (51), `engine-crypto` (17), `engine-image` (110), `engine-pdf` (72), `engine-archive` (8), `engine-barcodes` (7), `engine-media` (39), `engine-calc` (82), `engine-cad` (2).
+   - `engine-detect` (3), `engine-data` (48), `engine-dev` (109), `engine-text` (51), `engine-crypto` (17), `engine-image` (110), `engine-pdf` (72), `engine-archive` (8), `engine-barcodes` (7), `engine-media` (35), `engine-calc` (82), `engine-cad` (2).
 3. **PDF Engine Reliability & Compression Overhaul (`crates/engine-pdf/src/ops.rs`, `src/lib.rs`):**
    - Fixed `lopdf` save corruption: `save_doc` now forces `XrefType::CrossReferenceTable` and strips stale XRef-stream trailer keys (`Prev`, `XRefStm`, `DecodeParms`, `Filter`, `W`, `Index`, `Length`, `Type`, `Encrypt`) so outputs open cleanly in macOS Preview, Chrome, and Acrobat.
    - Auto-unlocks owner-restricted (empty user password) PDFs in `load_doc`.
@@ -47,7 +47,7 @@
 5. **Branding & Studio UI (`ui/`, `src-tauri/icons/`):**
    - Cropped rustyKit logo into 32-bit RGBA Tauri icons (`icon.icns`, `icon.ico`, `32x32`, `128x128`, `128x128@2x`), `ui/public/rustykit-logo.png`, and `docs/assets/rustykit-logo.png`.
    - **UI overhaul (2026-12-16):** neutral obsidian design system with one copper accent, shared primitives (`ui/src/components/ui.tsx`), hash routing (`#/`, `#/tool/:slug`, `#/cat/:Category`, `#/pipeline`), a rebuilt tool workbench (`ToolWorkspace` + `ToolInput` + `ToolFields` + `ToolResult`), neutral Home/Category/Command Palette, and schema-driven Pipeline steps.
-   - **All 551 tool modes now have explicit UI contracts** (`ui/src/lib/contracts/*`, `ui/src/lib/toolContract.ts`) with Rust-verified parameter keys. `npm --prefix ui run audit:contracts` resolves 551/551, writes `docs/ui-audit.md`, and fails on gaps/duplicates. Fixed business generators to use `document_number/from_name/to_name/items/...`.
+   - **All 547 tool modes now have explicit UI contracts** (`ui/src/lib/contracts/*`, `ui/src/lib/toolContract.ts`) with Rust-verified parameter keys. `npm --prefix ui run audit:contracts` resolves 547/547, writes `docs/ui-audit.md`, and fails on gaps/duplicates. Fixed business generators to use `document_number/from_name/to_name/items/...`.
    - Browser preview now imports the real `crates/rustykit-core/src/catalog.json` (shared source of truth) and a local text/extension detector; the stale fallback catalog and old `toolSchemas.ts` were removed.
    - Output rendering (`ui/src/lib/resultView.ts`) adds table rendering, metric pills, image/audio/video/SVG previews, save-all, copy, and cross-platform "Show in folder".
 6. **Build Config (`src-tauri/tauri.conf.json`):**
@@ -71,7 +71,7 @@ When ready to go open source, review/finalize those files, add a Contributing/Li
 
 ## Planned Next Steps (When Resuming)
 1. **Manual end-to-end UX pass on top daily tools:** Test real-world PDFs (scanned, Canva/Figma exports, multi-page invoices), images (PNG/WebP/HEIC), audio/video, and archives in the built `.dmg`.
-2. **Per-tool contract polish:** Contracts exist for all 551 modes and are engine-verified at the key level; continue tightening labels, defaults, and result renderers for the most-used PDF/Image/Data/Media tools after real-file UX testing. Regenerate `docs/ui-audit.md` with `npm --prefix ui run audit:contracts` after changes.
+2. **Per-tool contract polish:** Contracts exist for all 547 modes and are engine-verified at the key level; continue tightening labels, defaults, and result renderers for the most-used PDF/Image/Data/Media tools after real-file UX testing. Regenerate `docs/ui-audit.md` with `npm --prefix ui run audit:contracts` after changes.
 3. **Optional Windows verification:** Run `cargo test --workspace` and `npx @tauri-apps/cli build` on Windows to verify `.exe`/`.msi` packaging and optional CLI sidecars (`qpdf`, `pdftoppm`, `ffmpeg`, `soffice`).
 4. **Open-source launch prep (when ready):** Finalize `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, tag `v0.1.0` to trigger `.github/workflows/release.yml` for automated macOS/Windows installers.
 
@@ -85,7 +85,7 @@ npm --prefix ui run audit:contracts
 # TypeScript + production build
 npm --prefix ui run build
 
-# Browser preview (real 551-tool catalog)
+# Browser preview (real 547-tool catalog)
 npm --prefix ui run dev
 ```
 
@@ -99,7 +99,7 @@ npm --prefix ui install
 # Run desktop app in dev mode
 cd /Users/omkarpujeri/Desktop/Projects/rustykit && npx @tauri-apps/cli dev
 
-# Run full test suite (all 62 tests + 551-tool integration test)
+# Run full test suite (all workspace tests + 547-tool & deep_audit integration tests)
 cargo test --workspace
 
 # Build macOS .dmg installer

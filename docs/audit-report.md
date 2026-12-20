@@ -1,7 +1,7 @@
 # rustyKit Technical & Security Audit Report
 
 **Audit Date:** 2026-12-20  
-**Scope:** Full Rust workspace (14 crates, 551 cataloged tools), Tauri v2 backend (`src-tauri/`), React/Vite/TypeScript frontend (`ui/`), live tool studios, security posture, offline-first guarantees, and runtime resource profile.
+**Scope:** Full Rust workspace (14 crates, 547 cataloged tools), Tauri v2 backend (`src-tauri/`), React/Vite/TypeScript frontend (`ui/`), live tool studios, security posture, offline-first guarantees, and runtime resource profile.
 
 ---
 
@@ -9,18 +9,18 @@
 
 | Check | Status | Notes |
 | --- | --- | --- |
-| `cargo test --package rustykit --test all_551_tools` | **PASS (544/551)** | **544/551** tools executed end-to-end with `poppler`, `qpdf`, and `ffmpeg` installed, plus **real output & magic-byte validation** (`%PDF-`, PNG, JPG, GIF, WebP, WAV, ZIP, non-empty files, no placeholder CSS stubs). **0 failures**; 2 require LibreOffice (`soffice`), 4 live hardware UI capture, 1 offline-guarded `http-client`. |
-| `cargo test --package rustykit --test deep_audit` | **PASS (4/4)** | Deep real-world validator suite: `qpdf --check` (0 warnings) & `pdfinfo` across PDF suite (4-page heavy PDF compression `480 KB → 105 KB`, split ranges, protect→unlock, `pdftoppm` 4-page PNGs, 5 business PDFs, malformed PDF error); `image` round-trips & exact dimensions + `svg-optimizer → svg-to-png`; `ffprobe` validation across MP3/M4A/FLAC/OGG/WAV/MP4/GIF; NIST hashes, AES-256-GCM Unicode + 256 KB round-trip, QR gen→scan, messy CSV, JSON flatten→unflatten, JWT sign→verify, Unicode ZIP, and local `127.0.0.1` `http-client`. Caught & fixed 2 real bugs (`lopdf` `/Size` trailer inflation & `svg-to-png` missing `input`/`text` keys). |
+| `cargo test --package rustykit --test all_551_tools` | **PASS (546/547)** | **546/547** tools executed end-to-end (**72/72 PDF**, **0 external binary missing** thanks to native offline `.docx`/`.pptx` fallback + `poppler`, `qpdf`, `ffmpeg`), plus real output & magic-byte validation. **0 failures**; 1 offline-guarded `http-client` (also live-tested via local `127.0.0.1` mock in `deep_audit`). |
+| `cargo test --package rustykit --test deep_audit` | **PASS (5/5)** | Deep real-world validator suite: scanned noisy multi-page PDFs, AES-256 owner-restricted PDF auto-unlock via `qpdf`, `qpdf --check` (0 warnings) & `pdfinfo`, real `.docx` detection precision & offline PDF conversion, `pdftoppm` 4-page PNGs, 5 business PDFs, malformed PDF error; real EXIF-tagged JPEG detect→strip verification; PNG/WebP/AVIF/JPG/BMP/TIFF dims + filters + `svg-optimizer → svg-to-png`; `ffprobe` validation across MP3/M4A/FLAC/OGG/WAV/MP4/GIF; NIST hashes, AES-256-GCM Unicode + 256 KB round-trip, QR gen→scan, messy CSV, JSON flatten→unflatten, JWT verify, Unicode ZIP, and local `127.0.0.1` `http-client`. |
 | `cargo clippy --workspace --all-targets` | **PASS (0 errors)** | Zero clippy errors across modified crates and workspace targets. |
-| `npm --prefix ui run audit:contracts` | **PASS (551/551)** | 0 engine-default gaps, 0 duplicate mode ownership; regenerates `docs/ui-audit.md`. Added to `.github/workflows/ci.yml`. |
+| `npm --prefix ui run audit:contracts` | **PASS (547/547)** | 0 engine-default gaps, 0 duplicate mode ownership; regenerates `docs/ui-audit.md`. Added to `.github/workflows/ci.yml`. |
 | `npm --prefix ui run build` | **PASS** | `tsc -b && vite build` succeeds cleanly in ~1.0s with chunk splitting (`catalog`, `contracts`, `react`, `icons`). |
 | `npm --prefix ui audit --omit=dev` | **PASS** | `0` known vulnerabilities (baseline check). |
 
 ---
 
-## 2. Tool Coverage Audit (551 Tools)
+## 2. Tool Coverage Audit (547 Tools)
 
-All **551 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engine and mode (**0 unrouted tools**):
+All **547 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engine and mode (**0 unrouted tools**):
 
 | Engine | Tool Count | Execution Model |
 | --- | ---: | --- |
@@ -30,7 +30,7 @@ All **551 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 | `Pdf` | 72 | Native Rust (`lopdf`) + optional local CLI (`qpdf`, `pdftoppm`/`mutool`/`gs`/`sips`, `soffice`) |
 | `Text` | 51 | Native Rust (`pulldown-cmark`, `regex`, `unicode-normalization`) |
 | `Data` | 48 | Native Rust (`serde_json`, `serde_yaml`, `quick-xml`, `csv`, `sqlformat`) |
-| `Media` | 39 | Native Rust WAV DSP/Synth (`hound`) + local `ffmpeg`/`ffprobe` |
+| `Media` | 35 | Native Rust WAV DSP/Synth (`hound`) + local `ffmpeg`/`ffprobe` |
 | `Crypto` | 17 | Native Rust (`aes-gcm`, `pbkdf2`, `ed25519-dalek`, `p256`, `rsa`, `ssh-key`, `totp-rs`) |
 | `Archive` | 8 | Native Rust (`zip`, `walkdir`, `sha2`, `rayon`) |
 | `Barcodes` | 7 | Native Rust (`qrcode`, `barcoders`, `rqrr`) |
@@ -51,12 +51,12 @@ All **551 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
    - `engine-dev` `svg_utility` — **Fixed:** `svg-inspector` reports real `viewBox`, dimensions, path/shape/group/gradient counts, comments, metadata presence, and unique hex colors; `svg-optimizer`/`svg-tools` strip XML declarations, DOCTYPE, comments, metadata/title/desc, empty groups, and redundant whitespace with byte-savings metrics.
    - `pdf-add-date` — **Fixed:** replaced hardcoded `"2026-12-15"` fallback with `chrono::Local::now().format("%Y-%m-%d")`.
    - `browser-info` and `keyboard-tester` — **Fixed:** dedicated interactive `BrowserInfoStudio` and `KeyboardTesterStudio` widgets rendered directly in `ToolWorkspace`.
-   - `webcam-photo`, `screen-recorder`, `voice-recorder`, `webcam-recorder` — **Upgraded:** live `MediaCaptureStudio` using `navigator.mediaDevices` / `MediaRecorder` with snapshot/record/stop/download/retake and graceful fallback to dropping an existing file.
+   - `webcam-photo`, `screen-recorder`, `voice-recorder`, `webcam-recorder` — **Removed for `v0.1.0`:** removed cleanly across `catalog.json`, `engine-media`, contracts, tests, and UI so every shipped tool works reliably offline without macOS `WKWebView` permission issues (planned for `v0.2.0` as native cross-platform Rust capture).
 3. **UI Parameter Parity & Industry-Standard Studio Upgrades (2026-12-20):**
-   - Previous `ToolWorkspace.tsx` mismatches (barcodes `module_size`/`quiet_zone`, `blake3` dropdown, calc fields) are **fully resolved** via explicit 551/551 typed contracts (`ui/src/lib/contracts/*`).
+   - Previous `ToolWorkspace.tsx` mismatches (barcodes `module_size`/`quiet_zone`, `blake3` dropdown, calc fields) are **fully resolved** via explicit 547/547 typed contracts (`ui/src/lib/contracts/*`).
    - Added synced native `ColorField` picker across CSS, Image, Design, and Dev contracts (25+ fields upgraded).
-   - Added live studios for **CSS Design** (12 modes), **Color / Contrast / Palette** (3 modes), **Regex** (3 modes), **Diff** (4 modes, unified & split), **JWT** (2 modes), **Markdown** (5 modes, safe React renderer), **Browser Info**, **Keyboard Tester**, and **Media Capture** (4 modes).
-   - Shared workbench upgrades across all 551 tools: `ToolInput` image thumbnails & multi-file reordering, `ImageCompare` before/after slider + checkerboard grid, inline `PdfPreview`, syntax-highlighted `CodeView` (JSON/CSS/HTML/SVG) with wrap toggle & expand modal, searchable/sortable `ResultTable` with accurate total row counts, safe UTF-8 file saving, `Use output as input` swap, and `WebPlayground` Live/Manual/Reset/Expand toolbar.
+   - Added live studios for **CSS Design** (12 modes), **Color / Contrast / Palette** (3 modes), **Regex** (3 modes), **Diff** (4 modes, unified & split), **JWT** (2 modes), **Markdown** (5 modes, safe React renderer), **Browser Info**, and **Keyboard Tester**.
+   - Shared workbench upgrades across all 547 tools: `ToolInput` image thumbnails & multi-file reordering, `ImageCompare` before/after slider + checkerboard grid, inline `PdfPreview`, syntax-highlighted `CodeView` (JSON/CSS/HTML/SVG) with wrap toggle & expand modal, searchable/sortable `ResultTable` with accurate total row counts, safe UTF-8 file saving, `Use output as input` swap, and `WebPlayground` Live/Manual/Reset/Expand toolbar.
    - Fixed `ToolResult` state reset bug (`showRawJson`/`saved` persisted across tool switches) and `clamp-generator` unit label (`vw` → `px`).
 
 ---
@@ -85,7 +85,7 @@ All **551 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 
 ## 4. Offline-First & Runtime Resource Profile
 
-- **Offline-first:** **Yes (550/551 tools strictly offline).** Zero telemetry, zero analytics, zero external fonts/CDNs. The sole network-capable tool is `http-client`, which only sends requests on explicit user action.
+- **Offline-first:** **Yes (546/547 tools strictly offline).** Zero telemetry, zero analytics, zero external fonts/CDNs. The sole network-capable tool is `http-client`, which only sends requests on explicit user action.
 - **On-disk footprint:** ~40 MB native release binary (`target/release/rustykit`), including embedded `ui/dist` (~770 KB uncompressed).
 - **Idle RAM usage:**
   - **macOS (WKWebView):** ~60–110 MB total (Rust backend ~15–25 MB + WebKit helpers ~45–85 MB).

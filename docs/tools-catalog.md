@@ -1,7 +1,7 @@
 # Complete rustyKit Tools Catalog
 
 Complete inventory of all tools across 12 categories (2026-12-15).
-- **Total unique tool slugs:** 551
+- **Total unique tool slugs:** 547
 - **Total category placements:** 699 (tools appearing in two related categories are listed in each)
 
 ## 01. Images (`/images`) — 99 tools
@@ -104,7 +104,6 @@ Complete inventory of all tools across 12 categories (2026-12-15).
 96. `noise-texture-generator` — Noise Texture Generator Generate subtle monochrome or colored film noise textures as tileable PNG overlays.
 97. `css-pattern-generator` — CSS Pattern Generator Build pure CSS repeating background patterns with live preview and copyable stylesheet code.
 98. `gif-frames` — GIF Frames Split animated GIF files into individual numbered PNG frames for inspection or download.
-99. `webcam-photo` — Webcam Photo Capture snapshots directly from your browser webcam with mirror toggle and PNG download.
 
 ## 02. PDF (`/pdf`) — 63 tools
 
@@ -345,8 +344,8 @@ Complete inventory of all tools across 12 categories (2026-12-15).
 128. **Secret Generator** (`secret-generator`) — Create high-entropy API keys, session secrets, and encryption tokens using Web Crypto randomness.
 129. **File Hash** (`file-hash`) — Drop local files to verify SHA-256, SHA-512, or MD5 checksums without uploading bytes.
 130. **TOTP Generator** (`totp-generator`) — Enter a Base32 TOTP secret to generate live 6-digit 2FA codes and countdown timers.
-131. **Key Pair Generator** (`key-pair-generator`) — Generate public and private ECDSA or Ed25519 asymmetric key pairs locally in PEM format.
-132. **SSH Key Generator** (`ssh-key-generator`) — Create Ed25519 or RSA SSH public and private key pairs ready for authorized_keys.
+131. **Key Pair Generator** (`key-pair-generator`) — Generate public and private ECDSA or Ed25479 asymmetric key pairs locally in PEM format.
+132. **SSH Key Generator** (`ssh-key-generator`) — Create Ed25479 or RSA SSH public and private key pairs ready for authorized_keys.
 133. **RSA Key Generator** (`rsa-key-generator`) — Generate 2048-bit or 4096-bit RSA public and private key pairs in PEM format.
 134. **OG Image Maker** (`og-image-maker`) — Design Open Graph social preview cards with custom titles, gradients, and 1200x630 PNG export.
 
@@ -676,9 +675,9 @@ Complete inventory of all tools across 12 categories (2026-12-15).
 16. `pdf-unlock` — PDF Unlock Supply the password for a locked PDF to export an unlocked copy locally.
 17. `pdf-redact` — PDF Redact Black out sensitive text or regions on PDF pages and save sanitized documents.
 18. `pdf-remove-metadata` — PDF Remove Metadata Clear author, title, creator, and XMP metadata fields from PDF documents before sharing.
-19. `ssh-key-generator` — SSH Key Generator Generate Ed25519 or RSA SSH public and private key pairs in OpenSSH format.
+19. `ssh-key-generator` — SSH Key Generator Generate Ed25479 or RSA SSH public and private key pairs in OpenSSH format.
 20. `rsa-key-generator` — RSA Key Generator Create 2048-bit or 4096-bit RSA public and private key pairs in PEM format.
-21. `key-pair-generator` — Key Pair Generator Generate ECDSA, Ed25519, or RSA asymmetric key pairs and download PEM files.
+21. `key-pair-generator` — Key Pair Generator Generate ECDSA, Ed25479, or RSA asymmetric key pairs and download PEM files.
 22. `text-redactor` — Text Redactor Mask emails, phone numbers, SSNs, or custom patterns in text with clean redactions.
 23. `image-redact` — Image Redact Blur or black out sensitive areas on screenshots and photos before saving exports.
 24. `remove-metadata` — Remove Metadata Erase hidden EXIF, IPTC, and camera tags from image files into clean exports.
@@ -697,8 +696,6 @@ Complete inventory of all tools across 12 categories (2026-12-15).
 
 ## 12. Media (`/media`) — 41 tools
 
-1. `screen-recorder` — Screen Recorder Capture your desktop screen, window, or tab with audio and export WebM video.
-2. `voice-recorder` — Voice Recorder Record microphone voice audio in your browser and download a clean WebM file.
 3. `video-to-gif` — Video To GIF Load an MP4 or WebM video, preview key frames, and create animated GIFs.
 4. `video-compress` — Video Compress Inspect local MP4 or WebM video files and export smaller resized media locally.
 5. `audio-trimmer` — Audio Trimmer Load any audio track, trim unwanted segments, and export a clean WAV file.
@@ -708,7 +705,6 @@ Complete inventory of all tools across 12 categories (2026-12-15).
 9. `audio-converter` — Audio Converter Decode MP3, OGG, or WAV audio in browser and export uncompressed WAV files.
 10. `video-trim` — Video Trim Load local MP4 or WebM clips, inspect timestamps, and extract target video frames.
 11. `extract-audio` — Extract Audio Load media files locally in Web Audio and export standalone WAV audio tracks.
-12. `webcam-recorder` — Webcam Recorder Record camera video and microphone audio live and save WebM recordings locally.
 13. `audio-speed` — Audio Speed Load an audio file, adjust playback speed from 0.5x to 2x, export WAV.
 14. `audio-waveform` — Audio Waveform Load local audio tracks to render crisp waveform visuals and export WAV files.
 15. `video-frames` — Video Frames Drop an MP4 or WebM video to extract and download crisp PNG frames.
@@ -716,7 +712,6 @@ Complete inventory of all tools across 12 categories (2026-12-15).
 17. `gif-maker` — GIF Maker Combine image frames locally in your browser and export looping animated GIF files.
 18. `video-converter` — Video Converter Inspect local video clips, check resolution and duration, and extract PNG frame images.
 19. `video-resize` — Video Resize Load local MP4 or WebM videos, inspect dimensions, and export resized PNG frames.
-20. `webcam-photo` — Webcam Photo Preview your live webcam stream and capture high-resolution PNG snapshots directly to disk.
 21. `audio-inspector` — Audio Inspector Drop any audio file to inspect sample rate, channels, duration, and live waveform.
 22. `video-inspector` — Video Inspector Inspect MP4 or WebM video resolution, duration, and extract crisp PNG preview frames.
 23. `video-thumbnails` — Video Thumbnails Drop a local video file and extract evenly spaced PNG thumbnail preview images.
@@ -741,4 +736,4 @@ Complete inventory of all tools across 12 categories (2026-12-15).
 
 ---
 
-*Verified unique tool slugs: 551*
+*Verified unique tool slugs: 547*

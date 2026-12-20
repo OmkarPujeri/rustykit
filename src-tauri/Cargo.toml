@@ -40,3 +40,4 @@ engine-cad = { path = "../crates/engine-cad" }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+zip = "2.2"

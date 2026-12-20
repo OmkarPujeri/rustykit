@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/rustykit-logo.png" alt="rustyKit Logo" width="128" height="128" style="border-radius: 24px;" />
   <h1>rustyKit</h1>
-  <p><strong>551 native, offline-first developer &amp; file utilities in one fast Rust desktop app.</strong></p>
+  <p><strong>547 native, offline-first developer &amp; file utilities in one fast Rust desktop app.</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/Rust-1.80%2B-EA5E2B?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
@@ -29,7 +29,7 @@
 
 Drop any file or paste any snippet into the **Universal Drop Zone**—rustyKit detects the format locally in milliseconds, surfaces clean action cards for what you can do next, and lets you chain multi-step batch pipelines directly on your CPU.
 
-- **100% On-Device Processing** — Zero cloud uploads, zero telemetry, zero external CDNs. 550 of 551 tools run completely offline (`http-client` is opt-in API testing).
+- **100% On-Device Processing** — Zero cloud uploads, zero telemetry, zero external CDNs. 546 of 547 tools run completely offline (`http-client` is opt-in API testing).
 - **Native Multi-Core Performance** — Powered by 12 modular Rust engine crates with `rayon` parallelism.
 - **Lightweight Desktop Footprint** — ~17 MB macOS `.dmg` installer (~40 MB release binary) and ~60–110 MB idle RAM on macOS (WKWebView) / ~80–150 MB on Windows (WebView2).
 
@@ -40,12 +40,12 @@ Drop any file or paste any snippet into the **Universal Drop Zone**—rustyKit d
 | Capability | Highlights |
 | --- | --- |
 | **Universal Drop Zone** | Drag and drop any file or paste text. 3-stage Rust detection (magic bytes → ZIP container inspection for `.docx`/`.xlsx`/`.epub`/`.apk` → structural probing for JSON, CSV, YAML, XML, SQL, SVG, DXF, JWT) with clean, jargon-free action cards. |
-| **Instant Command Palette** | Press `⌘K` / `Ctrl+K` anywhere to fuzzy-search all **551 tools** by name, format, tag, or engine, with grouped Quick Actions, Recent tools, and Categories. |
-| **Tailored Tool UIs** | Every one of the 551 tools has a typed input contract — file wells, numeric fields, segmented controls, sliders, conditional options, examples, keyboard run, and formatted result previews — instead of one generic text box. |
+| **Instant Command Palette** | Press `⌘K` / `Ctrl+K` anywhere to fuzzy-search all **547 tools** by name, format, tag, or engine, with grouped Quick Actions, Recent tools, and Categories. |
+| **Tailored Tool UIs** | Every one of the 547 tools has a typed input contract — file wells, numeric fields, segmented controls, sliders, conditional options, examples, keyboard run, and formatted result previews — instead of one generic text box. |
 | **Deep Links & Keyboard Flow** | `#/tool/pdf-merge`-style routes survive reloads and back/forward; `⌘/Ctrl+Enter` runs the current tool and `⌘K` opens search. |
 | **Reliable PDF Suite** | 72 native PDF tools including 3-level image-aware compression (`Recommended`, `Extreme`, `Lossless`) with integrity verification, flexible splitting (`Every page`, `Fixed chunks`, `Custom ranges`), merging, rotating, watermarking, and inspection. |
 | **Multi-Step Pipelines** | Chain tools sequentially (e.g., *Strip EXIF → Resize → Compress → Merge to PDF*) with automatic file/text handoff between steps. |
-| **12 Native Engines** | Images (110), Developer (109), Calculators (82), PDF (72), Text & Markdown (51), Data/CSV/JSON/SQL (48), Audio & Video (39), Crypto & Security (17), Archives & Files (8), Barcodes & QR (7), Detection (3), CAD/DXF (2), plus 3 sandboxed Web Playgrounds. |
+| **12 Native Engines** | Images (110), Developer (109), Calculators (82), PDF (72), Text & Markdown (51), Data/CSV/JSON/SQL (48), Audio & Video (35), Crypto & Security (17), Archives & Files (8), Barcodes & QR (7), Detection (3), CAD/DXF (2), plus 3 sandboxed Web Playgrounds. |
 | **Native OS Integration** | Drag-and-drop from Finder/Explorer, native **Save As…** / **Save All to Folder…** dialogs, **Show in folder**, and Obsidian Dark & Light themes. |
 
 ---
@@ -72,7 +72,7 @@ Drop any file or paste any snippet into the **Universal Drop Zone**—rustyKit d
 │  engine-dev    (109)   · engine-text     (51)            │
 │  engine-crypto  (17)   · engine-image   (110)            │
 │  engine-pdf     (72)   · engine-archive   (8)            │
-│  engine-barcodes (7)   · engine-media    (39)            │
+│  engine-barcodes (7)   · engine-media    (35)            │
 │  engine-calc    (82)   · engine-cad       (2)            │
 └──────────────────────────────────────────────────────────┘
 ```
@@ -82,7 +82,7 @@ Drop any file or paste any snippet into the **Universal Drop Zone**—rustyKit d
 ```text
 rustykit/
 ├── crates/
-│   ├── rustykit-core/     # Shared types, error model & 551-tool catalog.json
+│   ├── rustykit-core/     # Shared types, error model & 547-tool catalog.json
 │   └── engine-*/          # 12 modular native Rust engines
 ├── src-tauri/             # Tauri v2 shell, IPC handlers, icons & hardened CSP
 ├── ui/                    # React + Vite + TypeScript + Tailwind v4 frontend
@@ -118,7 +118,7 @@ npx @tauri-apps/cli dev
 ### Build & Verify
 
 ```bash
-# Run all 62 workspace tests (including 551-tool end-to-end integration test)
+# Run all workspace tests (including 547-tool end-to-end integration test)
 cargo test --workspace
 
 # Run Clippy linter across all targets
@@ -163,7 +163,7 @@ Core engines run purely in Rust with zero external dependencies. Install these o
 ## Documentation
 
 - **[Project Context & Handoff](context.md)** — Current status, verification snapshot, and next steps.
-- **[UI Contract Audit](docs/ui-audit.md)** — Per-tool input/field/result contracts for all 551 modes, generated by `npm --prefix ui run audit:contracts`.
-- **[Technical & Security Audit Report](docs/audit-report.md)** — 551-tool end-to-end test results, security hardening, offline guarantees, and RAM profile.
+- **[UI Contract Audit](docs/ui-audit.md)** — Per-tool input/field/result contracts for all 547 modes, generated by `npm --prefix ui run audit:contracts`.
+- **[Technical & Security Audit Report](docs/audit-report.md)** — 547-tool end-to-end test results, security hardening, offline guarantees, and RAM profile.
 - **[Architecture & Design](docs/architecture-and-challenges.md)** — Engine consolidation, 3-stage smart file detection, and cross-platform notes.
-- **[Complete Tools Catalog](docs/tools-catalog.md)** — Full inventory of all 551 tools across 12 categories.
+- **[Complete Tools Catalog](docs/tools-catalog.md)** — Full inventory of all 547 tools across 12 categories.

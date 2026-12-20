@@ -26,8 +26,8 @@ This document captures the technical architecture decisions, macOS/Windows platf
 
 ## 3. Core Architecture Principles
 
-### A. Declarative Tool Registry + Shared Studio Engines (Avoid 551 Duplicate Implementations)
-Instead of writing 551 isolated screens and functions, collapse the catalog into **~25–35 parameterized Rust engines** driven by a single declarative registry:
+### A. Declarative Tool Registry + Shared Studio Engines (Avoid 547 Duplicate Implementations)
+Instead of writing 547 isolated screens and functions, collapse the catalog into **~25–35 parameterized Rust engines** driven by a single declarative registry:
 
 * `engine-detect`: 3-stage smart file classifier & tool recommender.
 * `engine-image`: Resize, crop, rotate, flip, border, filters, color adjustments, EXIF read/strip, format conversion (PNG/JPG/WebP/AVIF/BMP/ICO/GIF), sprite sheets, contact sheets, mockups (`image`, `zune-jpeg`, `oxipng`, `libwebp`, `ravif`, `kamadak-exif`, `resvg`).

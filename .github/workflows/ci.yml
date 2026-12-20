@@ -42,7 +42,7 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - name: Install UI dependencies
         run: npm --prefix ui ci
-      - name: Audit 551 UI tool contracts
+      - name: Audit 547 UI tool contracts
         run: npm --prefix ui run audit:contracts
       - name: Build UI
         run: npm --prefix ui run build

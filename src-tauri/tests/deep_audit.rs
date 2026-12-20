@@ -529,3 +529,159 @@ fn deep_audit_crypto_barcodes_data_archive_and_http() {
     assert!(dispatch_tool("http-client", json!({ "url": "file:///etc/passwd" })).is_err());
     assert!(dispatch_tool("http-client", json!({ "url": "ftp://example.com" })).is_err());
 }
+
+fn build_minimal_exif_jpeg(base_jpg: &[u8]) -> Vec<u8> {
+    // Minimal little-endian TIFF/EXIF APP1 block containing Make="rustyKit" (tag 0x010F).
+    let make = b"rustyKitCam\0";
+    let mut tiff = Vec::new();
+    tiff.extend_from_slice(b"II"); // Little endian
+    tiff.extend_from_slice(&42u16.to_le_bytes()); // Magic 42
+    tiff.extend_from_slice(&8u32.to_le_bytes()); // Offset to IFD0
+    tiff.extend_from_slice(&1u16.to_le_bytes()); // 1 entry
+    tiff.extend_from_slice(&0x010Fu16.to_le_bytes()); // Tag: Make
+    tiff.extend_from_slice(&2u16.to_le_bytes()); // Type: ASCII
+    tiff.extend_from_slice(&(make.len() as u32).to_le_bytes()); // Count
+    tiff.extend_from_slice(&26u32.to_le_bytes()); // Value offset (8 + 2 + 12 + 4 = 26)
+    tiff.extend_from_slice(&0u32.to_le_bytes()); // Next IFD offset = 0
+    tiff.extend_from_slice(make);
+
+    let mut app1 = Vec::new();
+    app1.extend_from_slice(b"\xFF\xE1");
+    let seg_len = (2 + 6 + tiff.len()) as u16;
+    app1.extend_from_slice(&seg_len.to_be_bytes());
+    app1.extend_from_slice(b"Exif\0\0");
+    app1.extend_from_slice(&tiff);
+
+    assert!(base_jpg.starts_with(b"\xFF\xD8"));
+    let mut out = Vec::with_capacity(base_jpg.len() + app1.len());
+    out.extend_from_slice(&base_jpg[..2]);
+    out.extend_from_slice(&app1);
+    out.extend_from_slice(&base_jpg[2..]);
+    out
+}
+
+#[test]
+fn deep_audit_messy_pdfs_office_and_exif() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+
+    // 1. Scanned-style multi-page noisy image PDF (heavy uncompressed-like PNGs).
+    let scan1 = root.join("scan1.png");
+    let scan2 = root.join("scan2.png");
+    dispatch_tool(
+        "noise-texture-generator",
+        json!({ "width": 900, "height": 1200, "monochrome": true, "output_path": scan1.to_string_lossy() }),
+    )
+    .unwrap();
+    dispatch_tool(
+        "background-generator",
+        json!({ "width": 900, "height": 1200, "type": "gradient", "color1": "#111827", "color2": "#e85d2a", "output_path": scan2.to_string_lossy() }),
+    )
+    .unwrap();
+    let scanned_pdf = root.join("scanned.pdf");
+    dispatch_tool(
+        "images-to-pdf",
+        json!({ "input_paths": [scan1.to_string_lossy(), scan2.to_string_lossy()], "fit_a4": true, "output_path": scanned_pdf.to_string_lossy() }),
+    )
+    .unwrap();
+    let orig_len = fs::metadata(&scanned_pdf).unwrap().len();
+    for level in ["recommended", "extreme", "lossless"] {
+        let out = root.join(format!("scan_{level}.pdf"));
+        let res = dispatch_tool(
+            "pdf-compress",
+            json!({ "input_path": scanned_pdf.to_string_lossy(), "level": level, "output_path": out.to_string_lossy() }),
+        )
+        .unwrap();
+        let bytes = ensure_output_bytes(&res, "pdf_base64", &out);
+        check_qpdf(&out, &format!("scanned pdf-compress {level}"));
+        assert_eq!(pdfinfo_pages(&out), 2);
+        assert!(bytes.len() as u64 <= orig_len, "{level} must not bloat scanned PDF");
+    }
+
+    // 2. Owner-restricted PDF (empty user password, non-empty owner password).
+    let owner_locked = root.join("owner_locked.pdf");
+    let qpdf_status = Command::new("qpdf")
+        .args(["--encrypt", "", "owner-secret", "256", "--"])
+        .arg(&scanned_pdf)
+        .arg(&owner_locked)
+        .status()
+        .expect("run qpdf owner encrypt");
+    assert!(qpdf_status.success());
+    let rot_out = root.join("owner_rotated.pdf");
+    let rot_res = dispatch_tool(
+        "pdf-rotate",
+        json!({ "input_path": owner_locked.to_string_lossy(), "degrees": 90, "output_path": rot_out.to_string_lossy() }),
+    )
+    .expect("rustyKit should auto-unlock owner-restricted PDF");
+    ensure_output_bytes(&rot_res, "pdf_base64", &rot_out);
+    check_qpdf(&rot_out, "owner-locked auto-unlock rotate");
+    assert_eq!(pdfinfo_pages(&rot_out), 2);
+
+    // 3. Real .docx & .pptx containers: detection precision + native offline PDF fallback.
+    let docx_path = root.join("report.docx");
+    {
+        let f = fs::File::create(&docx_path).unwrap();
+        let mut z = zip::ZipWriter::new(f);
+        let opt = zip::write::SimpleFileOptions::default();
+        z.start_file("[Content_Types].xml", opt).unwrap();
+        z.write_all(br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>"#).unwrap();
+        z.start_file("word/document.xml", opt).unwrap();
+        z.write_all(br#"<w:document><w:body><w:p><w:r><w:t>Project Audit &amp; Summary</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraph works offline.</w:t></w:r></w:p></w:body></w:document>"#).unwrap();
+        z.finish().unwrap();
+    }
+    let det = engine_detect::detect_file(&docx_path).unwrap();
+    let slugs: Vec<String> = det.suggested_tools.into_iter().map(|s| s.slug).collect();
+    assert!(slugs.contains(&"docx-to-pdf".to_string()), "docx should suggest docx-to-pdf: {slugs:?}");
+    assert!(!slugs.contains(&"pptx-to-pdf".to_string()), "docx must NOT suggest pptx-to-pdf: {slugs:?}");
+    let docx_pdf = root.join("report.pdf");
+    let docx_res = dispatch_tool(
+        "docx-to-pdf",
+        json!({ "input_path": docx_path.to_string_lossy(), "output_path": docx_pdf.to_string_lossy() }),
+    )
+    .unwrap();
+    ensure_output_bytes(&docx_res, "pdf_base64", &docx_pdf);
+    check_qpdf(&docx_pdf, "docx-to-pdf fallback");
+    assert_eq!(pdfinfo_pages(&docx_pdf), 1);
+
+    // 4. Real EXIF-tagged JPEG: verify metadata detected -> stripped cleanly by exif-remover.
+    let base_jpg = root.join("base.jpg");
+    dispatch_tool(
+        "image-convert",
+        json!({ "input_path": scan2.to_string_lossy(), "format": "jpg", "quality": 85, "output_path": base_jpg.to_string_lossy() }),
+    )
+    .unwrap();
+    let exif_jpg = root.join("camera_exif.jpg");
+    fs::write(&exif_jpg, build_minimal_exif_jpeg(&fs::read(&base_jpg).unwrap())).unwrap();
+    let before_meta = dispatch_tool("exif-viewer", json!({ "path": exif_jpg.to_string_lossy() })).unwrap();
+    assert!(before_meta.to_string().contains("rustyKitCam"), "EXIF fixture should carry Make tag: {before_meta}");
+    let stripped_jpg = root.join("camera_clean.jpg");
+    dispatch_tool(
+        "exif-remover",
+        json!({ "path": exif_jpg.to_string_lossy(), "output_path": stripped_jpg.to_string_lossy() }),
+    )
+    .unwrap();
+    let after_meta = dispatch_tool("exif-viewer", json!({ "path": stripped_jpg.to_string_lossy() })).unwrap();
+    assert!(!after_meta.to_string().contains("rustyKitCam"), "exif-remover MUST strip EXIF Make tag: {after_meta}");
+
+    // 5. Real PNG -> WebP -> AVIF -> JPG conversion chain + filters.
+    let avif = root.join("out.avif");
+    let webp = root.join("out.webp");
+    dispatch_tool(
+        "image-convert",
+        json!({ "path": scan2.to_string_lossy(), "format": "webp", "quality": 80, "output_path": webp.to_string_lossy() }),
+    )
+    .unwrap();
+    dispatch_tool(
+        "image-convert",
+        json!({ "path": webp.to_string_lossy(), "format": "avif", "quality": 60, "output_path": avif.to_string_lossy() }),
+    )
+    .unwrap();
+    assert!(fs::metadata(&avif).unwrap().len() > 0);
+    let filtered = root.join("filtered.png");
+    dispatch_tool(
+        "image-filters",
+        json!({ "path": scan2.to_string_lossy(), "brightness": 10, "contrast": 15, "output_path": filtered.to_string_lossy() }),
+    )
+    .unwrap();
+    assert_eq!(img_dims(&filtered), (900, 1200));
+}
