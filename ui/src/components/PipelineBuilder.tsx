@@ -172,7 +172,7 @@ export function PipelineBuilder({ tools, seed, onClearSeed }: PipelineBuilderPro
   };
 
   return (
-    <div className="mx-auto max-w-[1180px] space-y-4 pb-12">
+    <div className="mx-auto max-w-[1320px] space-y-4 pb-12">
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -215,7 +215,16 @@ export function PipelineBuilder({ tools, seed, onClearSeed }: PipelineBuilderPro
                     style={{ background: "var(--bg-well)", border: "1px solid var(--border-subtle)" }}
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <FileText className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent)" }} />
+                      {isImagePath(p) && isTauriRuntime() ? (
+                        <img
+                          src={assetUrl(p)}
+                          alt={fileBasename(p)}
+                          className="h-7 w-7 shrink-0 rounded object-cover rk-checkerboard"
+                          style={{ border: "1px solid var(--border-subtle)" }}
+                        />
+                      ) : (
+                        <FileText className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent)" }} />
+                      )}
                       <span className="truncate text-[11.5px]" title={p} style={{ color: "var(--text-primary)" }}>
                         {fileBasename(p)}
                       </span>

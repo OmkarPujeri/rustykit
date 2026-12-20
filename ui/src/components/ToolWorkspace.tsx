@@ -14,6 +14,18 @@ import { Badge, Banner, Button, Panel, SectionLabel, Textarea } from "./ui";
 import { ToolFields } from "./ToolFields";
 import { ToolInput } from "./ToolInput";
 import { ToolResult } from "./ToolResult";
+import { COLOR_STUDIO_MODES, ColorStudio } from "./studios/ColorStudio";
+import { CSS_STUDIO_MODES, CssDesignStudio } from "./studios/CssDesignStudio";
+import { DIFF_STUDIO_MODES, DiffStudio } from "./studios/DiffStudio";
+import { JWT_STUDIO_MODES, JwtStudio } from "./studios/JwtStudio";
+import { MARKDOWN_STUDIO_MODES, MarkdownStudio } from "./studios/MarkdownStudio";
+import { REGEX_STUDIO_MODES, RegexStudio } from "./studios/RegexStudio";
+import {
+  BrowserInfoStudio,
+  CAPTURE_STUDIO_MODES,
+  KeyboardTesterStudio,
+  MediaCaptureStudio,
+} from "./studios/SystemStudios";
 import { CATEGORY_META } from "../lib/categories";
 import { buildFieldParams, initialFieldValues } from "../lib/buildParams";
 import { executeTool, isTauriRuntime } from "../lib/tauri";
@@ -74,6 +86,25 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
 
+  const isCssStudio = CSS_STUDIO_MODES.has(tool.mode);
+  const isColorStudio = COLOR_STUDIO_MODES.has(tool.mode);
+  const isRegexStudio = REGEX_STUDIO_MODES.has(tool.mode);
+  const isDiffStudio = DIFF_STUDIO_MODES.has(tool.mode);
+  const isJwtStudio = JWT_STUDIO_MODES.has(tool.mode);
+  const isMarkdownStudio = MARKDOWN_STUDIO_MODES.has(tool.mode);
+  const isBrowserInfo = tool.mode === "browser-info";
+  const isKeyboardTester = tool.mode === "keyboard-tester";
+  const isCaptureStudio = CAPTURE_STUDIO_MODES.has(tool.mode);
+  const hasStandaloneStudio = isBrowserInfo || isKeyboardTester;
+  const hasLiveStudio =
+    isCssStudio ||
+    isColorStudio ||
+    isRegexStudio ||
+    isDiffStudio ||
+    isJwtStudio ||
+    isMarkdownStudio ||
+    isCaptureStudio;
+
   // Reset the workbench when the tool changes, and accept a drop-zone handoff.
   useEffect(() => {
     setError(null);
@@ -85,8 +116,8 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
     setJsonParamsText("{}");
     setFieldValues(initialValues(contract));
     setInputPaths([]);
-    setInputText("");
-  }, [tool.slug, contract]);
+    setInputText(tool.engine === "WebPlayground" && contract.example ? contract.example.value : "");
+  }, [tool.slug, tool.engine, contract]);
 
   useEffect(() => {
     if (staged?.paths?.length) {
@@ -123,10 +154,6 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
       }
       if (contract.minFiles && inputPaths.length > 0 && inputPaths.length < contract.minFiles) {
         throw new Error(`Select at least ${contract.minFiles} files.`);
-      }
-      if (contract.input === "text" && !inputText.trim() && !isTauriRuntime()) {
-        // Browser preview can still run the placeholder message, but avoid a
-        // confusing no-op in desktop.
       }
 
       const missing = contract.fields.find((field) => {
@@ -174,7 +201,7 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
         setResult({
           output:
             contract.note ??
-            "This tool captures from hardware in the desktop studio. Add a recorded file to inspect it here.",
+            "Use the live capture panel to record, or drop an existing file to inspect it.",
         });
         setElapsedMs(Math.round(performance.now() - started));
         return;
@@ -214,12 +241,39 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
 
   const isTextTool = contract.input === "text";
 
+  const renderLiveStudio = () => {
+    if (isCssStudio) return <CssDesignStudio mode={tool.mode} values={fieldValues} />;
+    if (isColorStudio) {
+      return (
+        <ColorStudio
+          mode={tool.mode}
+          values={fieldValues}
+          onChange={(k, v) => updateField(k, v)}
+        />
+      );
+    }
+    if (isRegexStudio) {
+      return (
+        <RegexStudio
+          text={inputText}
+          values={fieldValues}
+          onPatternPick={(p) => updateField("pattern", p)}
+        />
+      );
+    }
+    if (isDiffStudio) return <DiffStudio text={inputText} values={fieldValues} />;
+    if (isJwtStudio) return <JwtStudio token={inputText} />;
+    if (isMarkdownStudio) return <MarkdownStudio markdown={inputText} />;
+    if (isCaptureStudio) return <MediaCaptureStudio mode={tool.mode} />;
+    return null;
+  };
+
   return (
-    <div className="mx-auto max-w-[1180px] space-y-4 pb-12" data-tool-ready data-mode={tool.mode}>
+    <div className="mx-auto max-w-[1440px] space-y-4 pb-12" data-tool-ready data-mode={tool.mode}>
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[19px] font-semibold tracking-[-0.01em]" style={{ color: "var(--text-primary)" }}>
+            <h1 className="text-[20px] font-semibold tracking-[-0.015em]" style={{ color: "var(--text-primary)" }}>
               {tool.title}
             </h1>
             <span
@@ -228,6 +282,7 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
             >
               {catMeta?.label ?? tool.primary_category}
             </span>
+            {hasLiveStudio || hasStandaloneStudio ? <Badge tone="accent">Live Studio</Badge> : null}
             {tool.supports_batch ? <Badge>Batch</Badge> : null}
             {tool.supports_pipeline ? <Badge>Pipeline</Badge> : null}
           </div>
@@ -250,115 +305,144 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {tool.supports_pipeline ? (
-            <Button variant="secondary" onClick={() => onSendToPipeline(tool, inputPaths)}>
-              <Waypoints className="h-3.5 w-3.5" />
-              Chain
-            </Button>
-          ) : null}
-          <Button variant="primary" size="lg" loading={running} onClick={() => void handleRun()}>
-            <Play className="h-3.5 w-3.5 fill-current" />
-            {running ? "Running…" : contract.action}
-          </Button>
-        </div>
-      </header>
-
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        <Panel className={`space-y-4 p-4 ${isTextTool ? "lg:col-span-6" : "lg:col-span-7"}`}>
-          <ToolInput
-            contract={contract}
-            inputPaths={inputPaths}
-            text={inputText}
-            staged={staged}
-            disabled={running}
-            onPathsChange={setInputPaths}
-            onTextChange={setInputText}
-          />
-
-          {contract.fields.length > 0 ? (
-            <div className="space-y-2.5 pt-1" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-              <SectionLabel>Options</SectionLabel>
-              <ToolFields key={tool.slug} fields={contract.fields} values={fieldValues} onChange={updateField} disabled={running} />
-            </div>
-          ) : null}
-
-          {contract.note && contract.input !== "none" ? (
-            <p className="text-[11.5px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
-              {contract.note}
-            </p>
-          ) : null}
-
-          <div className="pt-2" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-            <button
-              type="button"
-              onClick={() => setShowAdvanced((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
-              style={{ color: "var(--text-muted)" }}
-            >
-              {showAdvanced ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-              <SlidersHorizontal className="h-3 w-3" />
-              Advanced
-            </button>
-
-            {showAdvanced ? (
-              <div className="mt-3 space-y-3">
-                {contract.input !== "text" && contract.input !== "none" ? (
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <label className="block">
-                      <span className="rk-label">Output file path</span>
-                      <input
-                        value={outputPath}
-                        onChange={(e) => setOutputPath(e.target.value)}
-                        placeholder="Optional"
-                        className="rk-input rk-input-mono"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="rk-label">Output folder</span>
-                      <input
-                        value={outputDir}
-                        onChange={(e) => setOutputDir(e.target.value)}
-                        placeholder="Optional"
-                        className="rk-input rk-input-mono"
-                      />
-                    </label>
-                  </div>
-                ) : null}
-                <label className="block">
-                  <span className="rk-label">Extra JSON parameters</span>
-                  <Textarea
-                    rows={3}
-                    mono
-                    value={jsonParamsText}
-                    spellCheck={false}
-                    onChange={(e) => setJsonParamsText(e.target.value)}
-                  />
-                </label>
-              </div>
+        {!hasStandaloneStudio ? (
+          <div className="flex shrink-0 items-center gap-2">
+            {tool.supports_pipeline ? (
+              <Button variant="secondary" onClick={() => onSendToPipeline(tool, inputPaths)}>
+                <Waypoints className="h-3.5 w-3.5" />
+                Chain
+              </Button>
+            ) : null}
+            {!(isCaptureStudio && inputPaths.length === 0) ? (
+              <Button variant="primary" size="lg" loading={running} onClick={() => void handleRun()}>
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>{running ? "Running…" : contract.action}</span>
+                <span className="ml-1 hidden rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium sm:inline">
+                  ⌘↵
+                </span>
+              </Button>
             ) : null}
           </div>
+        ) : null}
+      </header>
 
-          {contract.input === "none" && contract.fields.length === 0 ? (
-            <Banner>
-              No options for this tool. Press <strong>{contract.action}</strong> or use ⌘ / Ctrl + Enter.
-            </Banner>
-          ) : null}
-        </Panel>
+      {isBrowserInfo ? (
+        <BrowserInfoStudio />
+      ) : isKeyboardTester ? (
+        <KeyboardTesterStudio />
+      ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-12">
+          <Panel className={`space-y-4 p-4 ${isTextTool || isCssStudio || isColorStudio ? "lg:col-span-5" : "lg:col-span-6"}`}>
+            <ToolInput
+              contract={contract}
+              inputPaths={inputPaths}
+              text={inputText}
+              staged={staged}
+              disabled={running}
+              onPathsChange={setInputPaths}
+              onTextChange={setInputText}
+            />
 
-        <div className={isTextTool ? "lg:col-span-6" : "lg:col-span-5"}>
-          <ToolResult
-            tool={tool}
-            contract={contract}
-            result={result}
-            running={running}
-            elapsedMs={elapsedMs}
-            error={error}
-            livePreview={inputText}
-            onError={setError}
-          />
+            {contract.fields.length > 0 ? (
+              <div className="space-y-2.5 pt-1" style={{ borderTop: contract.input !== "none" ? "1px solid var(--border-subtle)" : undefined }}>
+                <SectionLabel>Options</SectionLabel>
+                <ToolFields
+                  key={tool.slug}
+                  fields={contract.fields}
+                  values={fieldValues}
+                  onChange={updateField}
+                  disabled={running}
+                />
+              </div>
+            ) : null}
+
+            {contract.note && contract.input !== "none" ? (
+              <p className="text-[11.5px] leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                {contract.note}
+              </p>
+            ) : null}
+
+            <div className="pt-2" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
+                style={{ color: "var(--text-muted)" }}
+              >
+                {showAdvanced ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                <SlidersHorizontal className="h-3 w-3" />
+                Advanced
+              </button>
+
+              {showAdvanced ? (
+                <div className="mt-3 space-y-3">
+                  {contract.input !== "text" && contract.input !== "none" ? (
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="block">
+                        <span className="rk-label">Output file path</span>
+                        <input
+                          value={outputPath}
+                          onChange={(e) => setOutputPath(e.target.value)}
+                          placeholder="Optional"
+                          className="rk-input rk-input-mono"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="rk-label">Output folder</span>
+                        <input
+                          value={outputDir}
+                          onChange={(e) => setOutputDir(e.target.value)}
+                          placeholder="Optional"
+                          className="rk-input rk-input-mono"
+                        />
+                      </label>
+                    </div>
+                  ) : null}
+                  <label className="block">
+                    <span className="rk-label">Extra JSON parameters</span>
+                    <Textarea
+                      rows={3}
+                      mono
+                      value={jsonParamsText}
+                      spellCheck={false}
+                      onChange={(e) => setJsonParamsText(e.target.value)}
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </div>
+
+            {contract.input === "none" && contract.fields.length === 0 ? (
+              <Banner>
+                No options for this tool. Press <strong>{contract.action}</strong> or use ⌘ / Ctrl + Enter.
+              </Banner>
+            ) : null}
+          </Panel>
+
+          <div className={`space-y-4 ${isTextTool || isCssStudio || isColorStudio ? "lg:col-span-7" : "lg:col-span-6"}`}>
+            {renderLiveStudio()}
+            {(!hasLiveStudio || result !== null || running || error !== null) ? (
+              <ToolResult
+                tool={tool}
+                contract={contract}
+                result={result}
+                running={running}
+                elapsedMs={elapsedMs}
+                error={error}
+                livePreview={inputText}
+                inputPaths={inputPaths}
+                onUseOutputAsInput={isTextTool ? (out) => setInputText(out) : undefined}
+                onResetPlayground={
+                  tool.engine === "WebPlayground" && contract.example
+                    ? () => setInputText(contract.example!.value)
+                    : undefined
+                }
+                onError={setError}
+              />
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

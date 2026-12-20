@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { FileText, FolderOpen, Image as ImageIcon, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, FolderOpen, Image as ImageIcon, Trash2, Upload } from "lucide-react";
 import { Badge, Banner, Button, IconButton, SectionLabel, Textarea } from "./ui";
 import { fileBasename, isImagePath } from "../lib/categories";
-import { isTauriRuntime, pickFiles } from "../lib/tauri";
+import { assetUrl, isTauriRuntime, pickFiles } from "../lib/tauri";
 import type { StagedInput } from "../types/rustykit";
 import type { ToolContract } from "../lib/toolContract";
 
@@ -179,37 +179,101 @@ export function ToolInput({
         </button>
       ) : (
         <div className="space-y-1.5">
-          {inputPaths.map((p) => (
-            <div
-              key={p}
-              className="flex items-center justify-between gap-2 rounded-lg px-3 py-2"
-              style={{ background: "var(--bg-well)", border: "1px solid var(--border-subtle)" }}
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                {isImagePath(p) ? (
-                  <ImageIcon className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
-                ) : (
-                  <FileText className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
-                )}
-                <div className="min-w-0">
-                  <div className="truncate text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
-                    {fileBasename(p)}
-                  </div>
-                  <div className="truncate text-[10.5px] font-mono-code" style={{ color: "var(--text-muted)" }}>
-                    {p}
+          {multiple && inputPaths.length > 1 ? (
+            <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <span className="tabular-nums">{inputPaths.length} files selected · processed in order</span>
+            </div>
+          ) : null}
+          {inputPaths.map((p, idx) => {
+            const isImg = isImagePath(p);
+            const thumbSrc = isImg && isTauriRuntime() ? assetUrl(p) : null;
+            return (
+              <div
+                key={p}
+                className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2"
+                style={{ background: "var(--bg-well)", border: "1px solid var(--border-subtle)" }}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {multiple && inputPaths.length > 1 ? (
+                    <span
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-semibold tabular-nums"
+                      style={{ background: "var(--bg-elevated)", color: "var(--text-muted)" }}
+                    >
+                      {idx + 1}
+                    </span>
+                  ) : null}
+                  {thumbSrc ? (
+                    <img
+                      src={thumbSrc}
+                      alt={fileBasename(p)}
+                      className="h-9 w-9 shrink-0 rounded object-cover rk-checkerboard"
+                      style={{ border: "1px solid var(--border-subtle)" }}
+                    />
+                  ) : isImg ? (
+                    <ImageIcon className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+                  ) : (
+                    <FileText className="h-4 w-4 shrink-0" style={{ color: "var(--accent)" }} />
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
+                      {fileBasename(p)}
+                    </div>
+                    <div className="truncate text-[10.5px] font-mono-code" style={{ color: "var(--text-muted)" }}>
+                      {p}
+                    </div>
                   </div>
                 </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  {multiple && inputPaths.length > 1 ? (
+                    <>
+                      <IconButton
+                        label={`Move ${fileBasename(p)} up`}
+                        disabled={disabled || idx === 0}
+                        onClick={() => {
+                          const next = [...inputPaths];
+                          [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                          onPathsChange(next);
+                        }}
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <IconButton
+                        label={`Move ${fileBasename(p)} down`}
+                        disabled={disabled || idx === inputPaths.length - 1}
+                        onClick={() => {
+                          const next = [...inputPaths];
+                          [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                          onPathsChange(next);
+                        }}
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </>
+                  ) : null}
+                  <IconButton
+                    label={`Remove ${fileBasename(p)}`}
+                    tone="danger"
+                    disabled={disabled}
+                    onClick={() => onPathsChange(inputPaths.filter((item) => item !== p))}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </IconButton>
+                </div>
               </div>
-              <IconButton
-                label={`Remove ${fileBasename(p)}`}
-                tone="danger"
-                disabled={disabled}
-                onClick={() => onPathsChange(inputPaths.filter((item) => item !== p))}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </IconButton>
+            );
+          })}
+          {!multiple && inputPaths.length === 1 && isImagePath(inputPaths[0]) && isTauriRuntime() ? (
+            <div
+              className="flex items-center justify-center overflow-hidden rounded-lg p-2 rk-checkerboard"
+              style={{ border: "1px solid var(--border-subtle)" }}
+            >
+              <img
+                src={assetUrl(inputPaths[0])}
+                alt={fileBasename(inputPaths[0])}
+                className="max-h-44 max-w-full rounded object-contain"
+              />
             </div>
-          ))}
+          ) : null}
           {contract.input !== "folder" ? (
             <Button size="sm" variant="secondary" onClick={pick} disabled={disabled}>
               <FolderOpen className="h-3.5 w-3.5" />
