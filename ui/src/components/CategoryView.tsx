@@ -17,7 +17,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button, EmptyState, SectionLabel, TextInput } from "./ui";
-import { CATEGORY_META, ENGINE_LABELS } from "../lib/categories";
+import { CATEGORY_META, ENGINE_LABELS, categoryCssVars } from "../lib/categories";
 import type { Category, ToolDefinition } from "../types/rustykit";
 
 const ICONS: Record<Category, typeof Layers> = {
@@ -98,19 +98,23 @@ export function CategoryView({ category, tools, onOpenTool }: CategoryViewProps)
   }, [inCategory, query, tag, sort]);
 
   return (
-    <div className="mx-auto max-w-[1180px] space-y-5 pb-12">
+    <div
+      key={category}
+      className="rk-page-in mx-auto max-w-[1180px] space-y-5 pb-12"
+      style={categoryCssVars(category) as React.CSSProperties}
+    >
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="flex items-start gap-3">
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-            style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)" }}
+            className="rk-card-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+            style={{ boxShadow: "0 8px 24px -6px var(--cat-glow)" }}
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-6 w-6" />
           </span>
           <div>
-            <h1 className="text-[19px] font-semibold tracking-[-0.01em]">{meta.label}</h1>
+            <h1 className="text-[21px] font-semibold tracking-[-0.015em]">{meta.label}</h1>
             <p className="mt-0.5 text-[12.5px]" style={{ color: "var(--text-secondary)" }}>
-              {meta.shortDesc} · {inCategory.length} tools
+              {meta.shortDesc} · <span style={{ color: "var(--cat-accent)", fontWeight: 600 }}>{inCategory.length} tools</span>
             </p>
           </div>
         </div>
@@ -207,40 +211,52 @@ export function CategoryView({ category, tools, onOpenTool }: CategoryViewProps)
           }
         />
       ) : (
-        <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((tool) => (
-            <button
-              key={tool.slug}
-              type="button"
-              onClick={() => onOpenTool(tool)}
-              className="rk-card flex flex-col gap-1 p-3 text-left cursor-pointer"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
-                  {tool.title}
-                </span>
-                <ArrowRight className="mt-0.5 h-3 w-3 shrink-0" style={{ color: "var(--text-muted)" }} />
-              </div>
-              <p className="line-clamp-2 text-[11.5px] leading-snug" style={{ color: "var(--text-secondary)" }}>
-                {tool.description}
-              </p>
-              <div className="mt-0.5 flex items-center gap-1.5">
-                <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
-                  {ENGINE_LABELS[tool.engine]?.replace(" Engine", "") ?? tool.engine}
-                </span>
-                {tool.supports_batch ? (
-                  <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
-                    · Batch
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((tool, idx) => {
+            const ToolIcon = ICONS[tool.primary_category];
+            return (
+              <button
+                key={tool.slug}
+                type="button"
+                onClick={() => onOpenTool(tool)}
+                className="rk-card rk-pop-in flex flex-col gap-2 p-3.5 text-left cursor-pointer"
+                style={{
+                  ...categoryCssVars(tool.primary_category),
+                  animationDelay: `${Math.min(idx, 18) * 18}ms`,
+                } as React.CSSProperties}
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="rk-card-icon h-8 w-8 shrink-0">
+                      <ToolIcon className="h-4 w-4" />
+                    </span>
+                    <span className="truncate text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                      {tool.title}
+                    </span>
+                  </div>
+                  <ArrowRight className="rk-card-arrow mt-1.5 h-3.5 w-3.5 shrink-0" style={{ color: "var(--text-muted)" }} />
+                </div>
+                <p className="line-clamp-2 text-[11.5px] leading-snug" style={{ color: "var(--text-secondary)" }}>
+                  {tool.description}
+                </p>
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <span className="rk-cat-pill rounded-full px-2 py-0.5 text-[10px] font-medium">
+                    {ENGINE_LABELS[tool.engine]?.replace(" Engine", "") ?? tool.engine}
                   </span>
-                ) : null}
-                {tool.supports_pipeline ? (
-                  <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
-                    · Pipeline
-                  </span>
-                ) : null}
-              </div>
-            </button>
-          ))}
+                  {tool.supports_batch ? (
+                    <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                      · Batch
+                    </span>
+                  ) : null}
+                  {tool.supports_pipeline ? (
+                    <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                      · Pipeline
+                    </span>
+                  ) : null}
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

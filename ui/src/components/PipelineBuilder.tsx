@@ -16,7 +16,7 @@ import {
 import { Badge, Banner, Button, IconButton, Panel, SectionLabel, TextInput } from "./ui";
 import { ToolFields } from "./ToolFields";
 import { buildFieldParams, initialFieldValues } from "../lib/buildParams";
-import { CATEGORY_META, fileBasename, isImagePath } from "../lib/categories";
+import { CATEGORY_META, categoryCssVars, fileBasename, isImagePath } from "../lib/categories";
 import { resolveContract, type FieldValues } from "../lib/toolContract";
 import { assetUrl, isTauriRuntime, pickFiles, revealInFolder, runPipeline } from "../lib/tauri";
 import type { PipelineOutput, PipelineStep, ToolDefinition } from "../types/rustykit";
@@ -172,7 +172,7 @@ export function PipelineBuilder({ tools, seed, onClearSeed }: PipelineBuilderPro
   };
 
   return (
-    <div className="mx-auto max-w-[1320px] space-y-4 pb-12">
+    <div className="rk-page-in mx-auto max-w-[1320px] space-y-4 pb-12">
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -333,14 +333,19 @@ export function PipelineBuilder({ tools, seed, onClearSeed }: PipelineBuilderPro
                   return (
                     <div
                       key={step.id}
-                      className="rounded-lg"
-                      style={{ background: "var(--bg-well)", border: "1px solid var(--border-subtle)" }}
+                      className="rk-pop-in rounded-lg"
+                      style={{
+                        ...(tool ? categoryCssVars(tool.primary_category) : {}),
+                        background: "var(--bg-well)",
+                        border: "1px solid var(--cat-border, var(--border-subtle))",
+                        animationDelay: `${idx * 30}ms`,
+                      } as React.CSSProperties}
                     >
                       <div className="flex items-center justify-between gap-2 p-2.5">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span
                             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums"
-                            style={{ background: "var(--accent-tint)", color: "var(--accent)" }}
+                            style={{ background: "var(--cat-tint-strong, var(--accent-tint))", color: "var(--cat-accent, var(--accent))" }}
                           >
                             {idx + 1}
                           </span>

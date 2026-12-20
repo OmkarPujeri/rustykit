@@ -1,16 +1,44 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
+  Briefcase,
   Clock,
+  Code2,
   CornerDownLeft,
+  Database,
+  FileArchive,
+  FileText,
+  Film,
+  Home as HomeIcon,
+  Image as ImageIcon,
   Layers,
+  Palette,
   Search,
+  Share2,
+  Shield,
   Sparkles,
+  Type,
   Waypoints,
+  Wrench,
   X,
 } from "lucide-react";
-import { CATEGORY_META } from "../lib/categories";
+import { CATEGORY_META, categoryCssVars } from "../lib/categories";
 import type { Category, ToolDefinition } from "../types/rustykit";
+
+const CATEGORY_ICONS: Record<Category, typeof Layers> = {
+  Images: ImageIcon,
+  Pdf: FileText,
+  Data: Database,
+  Developer: Code2,
+  Text: Type,
+  Design: Palette,
+  Files: FileArchive,
+  Utilities: Wrench,
+  Business: Briefcase,
+  Social: Share2,
+  Security: Shield,
+  Media: Film,
+};
 
 interface CommandPaletteProps {
   open: boolean;
@@ -255,17 +283,52 @@ export function CommandPalette({
                     data-index={idx}
                     onMouseEnter={() => setActive(idx)}
                     onClick={() => activate(entry)}
-                    className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left"
+                    className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors"
                     style={{
-                      background: isActive ? "var(--accent-tint)" : "transparent",
-                      border: `1px solid ${isActive ? "var(--accent-border)" : "transparent"}`,
+                      ...(entry.kind === "category"
+                        ? categoryCssVars(entry.category)
+                        : entry.kind === "tool"
+                          ? categoryCssVars(entry.tool.primary_category)
+                          : {}),
+                      background: isActive ? "var(--cat-tint, var(--accent-tint))" : "transparent",
+                      border: `1px solid ${isActive ? "var(--cat-border, var(--accent-border))" : "transparent"}`,
                     }}
                   >
                     {entry.kind === "action" ? (
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md" style={{ background: "var(--bg-elevated)", color: "var(--accent)" }}>
-                        {entry.icon === "pipeline" ? <Waypoints className="h-3.5 w-3.5" /> : <Layers className="h-3.5 w-3.5" />}
+                      <span
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md"
+                        style={{
+                          background: entry.icon === "pipeline" ? "rgba(139,92,246,0.16)" : "rgba(232,93,42,0.16)",
+                          color: entry.icon === "pipeline" ? "#a78bfa" : "#f97316",
+                        }}
+                      >
+                        {entry.icon === "pipeline" ? <Waypoints className="h-3.5 w-3.5" /> : <HomeIcon className="h-3.5 w-3.5" />}
                       </span>
-                    ) : null}
+                    ) : entry.kind === "category" ? (
+                      (() => {
+                        const CatIcon = CATEGORY_ICONS[entry.category];
+                        return (
+                          <span
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md"
+                            style={{ background: "var(--cat-tint)", color: "var(--cat-accent)" }}
+                          >
+                            <CatIcon className="h-3.5 w-3.5" />
+                          </span>
+                        );
+                      })()
+                    ) : (
+                      (() => {
+                        const CatIcon = CATEGORY_ICONS[entry.tool.primary_category];
+                        return (
+                          <span
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md"
+                            style={{ background: "var(--cat-tint)", color: "var(--cat-accent)" }}
+                          >
+                            <CatIcon className="h-3.5 w-3.5" />
+                          </span>
+                        );
+                      })()
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-[13px] font-medium" style={{ color: "var(--text-primary)" }}>
@@ -282,11 +345,11 @@ export function CommandPalette({
                       </div>
                     </div>
                     {entry.kind === "category" ? (
-                      <span className="shrink-0 text-[11px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+                      <span className="rk-cat-pill shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium tabular-nums">
                         {entry.count}
                       </span>
                     ) : entry.kind === "tool" ? (
-                      <span className="hidden shrink-0 rounded px-1.5 py-0.5 text-[10px] sm:inline" style={{ background: "var(--bg-elevated)", color: "var(--text-muted)" }}>
+                      <span className="rk-cat-pill hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium sm:inline">
                         {CATEGORY_META[entry.tool.primary_category]?.label ?? entry.tool.primary_category}
                       </span>
                     ) : (

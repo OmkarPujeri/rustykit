@@ -34,6 +34,7 @@ import { CATALOG, mockDetect } from "./lib/catalog";
 import {
   ALL_CATEGORIES,
   CATEGORY_META,
+  categoryCssVars,
   fileBasename,
 } from "./lib/categories";
 import { navigate, parseRoute, type Route } from "./lib/routing";
@@ -96,6 +97,11 @@ export function App() {
 
   const routeRef = useRef(route);
   routeRef.current = route;
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [route]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -300,7 +306,7 @@ export function App() {
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex items-center gap-2.5 px-4 py-3.5" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
             <button type="button" onClick={() => navigate({ kind: "home" })} className="flex items-center gap-2.5 text-left cursor-pointer">
-              <img src="/rustykit-logo.png" alt="rustyKit" className="h-7 w-7 shrink-0 rounded-md object-cover" style={{ border: "1px solid var(--border-strong)" }} />
+              <img src="/rustykit-logo.png" alt="rustyKit" className="rk-logo-hover h-7 w-7 shrink-0 rounded-md object-cover" style={{ border: "1px solid var(--border-strong)" }} />
               <div>
                 <div className="text-[13px] font-semibold leading-none tracking-[-0.01em]">
                   rusty<span style={{ color: "var(--accent)" }}>Kit</span>
@@ -312,23 +318,35 @@ export function App() {
             </button>
           </div>
 
-          <div className="p-2">
+          <div className="space-y-0.5 p-2">
             <button
               type="button"
               className="rk-navitem"
               data-active={route.kind === "home"}
+              style={categoryCssVars("Images") as React.CSSProperties}
               onClick={() => navigate({ kind: "home" })}
             >
-              <HomeIcon className="h-4 w-4 shrink-0" />
+              <span
+                className="rk-nav-icon flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+                style={{ background: "rgba(232, 93, 42, 0.16)", color: "#f97316" }}
+              >
+                <HomeIcon className="h-3.5 w-3.5" />
+              </span>
               Home
             </button>
             <button
               type="button"
               className="rk-navitem"
               data-active={route.kind === "pipeline"}
+              style={categoryCssVars("Developer") as React.CSSProperties}
               onClick={() => navigate({ kind: "pipeline" })}
             >
-              <Waypoints className="h-4 w-4 shrink-0" />
+              <span
+                className="rk-nav-icon flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+                style={{ background: "rgba(139, 92, 246, 0.16)", color: "#a78bfa" }}
+              >
+                <Waypoints className="h-3.5 w-3.5" />
+              </span>
               Pipelines
             </button>
           </div>
@@ -339,6 +357,7 @@ export function App() {
           <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2 pt-1">
             {ALL_CATEGORIES.map((catId) => {
               const Icon = CATEGORY_ICONS[catId];
+              const meta = CATEGORY_META[catId];
               const active =
                 (route.kind === "category" && route.category === catId) ||
                 (route.kind === "tool" &&
@@ -349,11 +368,26 @@ export function App() {
                   type="button"
                   className="rk-navitem"
                   data-active={active}
+                  style={categoryCssVars(catId) as React.CSSProperties}
                   onClick={() => openCategory(catId)}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate text-left">{CATEGORY_META[catId].label}</span>
-                  <span className="text-[10.5px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+                  <span
+                    className="rk-nav-icon flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+                    style={{
+                      background: active ? "var(--cat-tint-strong)" : "var(--cat-tint)",
+                      color: meta.accent,
+                    }}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-left">{meta.label}</span>
+                  <span
+                    className="rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums"
+                    style={{
+                      background: active ? "var(--cat-tint-strong)" : "transparent",
+                      color: active ? meta.accent : "var(--text-muted)",
+                    }}
+                  >
                     {categoryCounts[catId] ?? 0}
                   </span>
                 </button>
@@ -364,6 +398,7 @@ export function App() {
 
         <div className="flex items-center justify-between px-3 py-2.5" style={{ borderTop: "1px solid var(--border-subtle)" }}>
           <span className="inline-flex items-center gap-1.5 text-[10.5px]" style={{ color: "var(--text-muted)" }}>
+            <span className="rk-pulse-dot h-2 w-2 rounded-full" style={{ background: "var(--success)" }} />
             <Cpu className="h-3 w-3" style={{ color: "var(--success)" }} />
             {isTauriRuntime() ? "Rust native" : "Preview"}
           </span>
@@ -374,7 +409,11 @@ export function App() {
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
             title="Toggle theme"
           >
-            {theme === "dark" ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+            {theme === "dark" ? (
+              <Moon className="rk-theme-spin h-3.5 w-3.5" style={{ color: "#a78bfa" }} />
+            ) : (
+              <Sun className="rk-theme-spin h-3.5 w-3.5" style={{ color: "#f59e0b" }} />
+            )}
           </button>
         </div>
       </aside>
@@ -449,7 +488,7 @@ export function App() {
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
           {route.kind === "home" ? (
             <Home
               tools={tools}

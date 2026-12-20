@@ -1,14 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
+  Briefcase,
   ChevronDown,
   ChevronRight,
+  Code2,
+  Database,
+  FileArchive,
   FileText,
+  Film,
+  Image as ImageIcon,
   Layers,
+  Palette,
   Play,
+  Share2,
+  Shield,
   SlidersHorizontal,
   Terminal,
+  Type,
   Waypoints,
+  Wrench,
 } from "lucide-react";
 import { Badge, Banner, Button, Panel, SectionLabel, Textarea } from "./ui";
 import { ToolFields } from "./ToolFields";
@@ -26,11 +37,26 @@ import {
   KeyboardTesterStudio,
   MediaCaptureStudio,
 } from "./studios/SystemStudios";
-import { CATEGORY_META } from "../lib/categories";
+import { CATEGORY_META, categoryCssVars } from "../lib/categories";
 import { buildFieldParams, initialFieldValues } from "../lib/buildParams";
 import { executeTool, isTauriRuntime } from "../lib/tauri";
 import { resolveContract, type FieldValues, type ToolContract } from "../lib/toolContract";
-import type { StagedInput, ToolDefinition } from "../types/rustykit";
+import type { Category, StagedInput, ToolDefinition } from "../types/rustykit";
+
+const CATEGORY_ICONS: Record<Category, typeof Layers> = {
+  Images: ImageIcon,
+  Pdf: FileText,
+  Data: Database,
+  Developer: Code2,
+  Text: Type,
+  Design: Palette,
+  Files: FileArchive,
+  Utilities: Wrench,
+  Business: Briefcase,
+  Social: Share2,
+  Security: Shield,
+  Media: Film,
+};
 
 interface ToolWorkspaceProps {
   tool: ToolDefinition;
@@ -268,40 +294,56 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
     return null;
   };
 
+  const CatIcon = CATEGORY_ICONS[tool.primary_category] ?? Layers;
+
   return (
-    <div className="mx-auto max-w-[1440px] space-y-4 pb-12" data-tool-ready data-mode={tool.mode}>
+    <div
+      key={tool.slug}
+      className="rk-page-in mx-auto max-w-[1440px] space-y-4 pb-12"
+      style={categoryCssVars(tool.primary_category) as React.CSSProperties}
+      data-tool-ready
+      data-mode={tool.mode}
+    >
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[20px] font-semibold tracking-[-0.015em]" style={{ color: "var(--text-primary)" }}>
-              {tool.title}
-            </h1>
-            <span
-              className="rounded px-1.5 py-0.5 text-[10.5px] font-medium"
-              style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-subtle)" }}
-            >
-              {catMeta?.label ?? tool.primary_category}
-            </span>
-            {hasLiveStudio || hasStandaloneStudio ? <Badge tone="accent">Live Studio</Badge> : null}
-            {tool.supports_batch ? <Badge>Batch</Badge> : null}
-            {tool.supports_pipeline ? <Badge>Pipeline</Badge> : null}
-          </div>
-          <p className="max-w-2xl text-[12.5px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-            {tool.description}
-          </p>
-          <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
-            {contract.input === "file" || contract.input === "multi-file" || contract.input === "folder" ? (
-              <FileText className="h-3 w-3" />
-            ) : contract.input === "text" ? (
-              <Terminal className="h-3 w-3" />
-            ) : (
-              <Layers className="h-3 w-3" />
-            )}
-            <span>{INPUT_LABEL[contract.input]}</span>
-            <ArrowRight className="h-3 w-3" />
-            <span>{contract.action}</span>
-            <ArrowRight className="h-3 w-3" />
-            <span>{RESULT_LABEL[contract.resultKind]}</span>
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className="rk-card-icon mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+            style={{ boxShadow: "0 8px 22px -6px var(--cat-glow)" }}
+          >
+            <CatIcon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[20px] font-semibold tracking-[-0.015em]" style={{ color: "var(--text-primary)" }}>
+                {tool.title}
+              </h1>
+              <span
+                className="rk-cat-pill rounded-full px-2 py-0.5 text-[10.5px] font-medium"
+                style={{ border: "1px solid var(--cat-border)" }}
+              >
+                {catMeta?.label ?? tool.primary_category}
+              </span>
+              {hasLiveStudio || hasStandaloneStudio ? <Badge tone="accent">Live Studio</Badge> : null}
+              {tool.supports_batch ? <Badge>Batch</Badge> : null}
+              {tool.supports_pipeline ? <Badge>Pipeline</Badge> : null}
+            </div>
+            <p className="max-w-2xl text-[12.5px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              {tool.description}
+            </p>
+            <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
+              {contract.input === "file" || contract.input === "multi-file" || contract.input === "folder" ? (
+                <FileText className="h-3 w-3" />
+              ) : contract.input === "text" ? (
+                <Terminal className="h-3 w-3" />
+              ) : (
+                <Layers className="h-3 w-3" />
+              )}
+              <span>{INPUT_LABEL[contract.input]}</span>
+              <ArrowRight className="h-3 w-3" />
+              <span>{contract.action}</span>
+              <ArrowRight className="h-3 w-3" />
+              <span>{RESULT_LABEL[contract.resultKind]}</span>
+            </div>
           </div>
         </div>
 

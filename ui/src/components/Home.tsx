@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge, Button, Panel, SectionLabel, Textarea } from "./ui";
-import { ALL_CATEGORIES, CATEGORY_META, formatBytes } from "../lib/categories";
+import { ALL_CATEGORIES, CATEGORY_META, categoryCssVars, formatBytes } from "../lib/categories";
 import type {
   Category,
   DetectionResult,
@@ -119,13 +119,13 @@ export function Home({
   const active = isDragging || dragOver;
 
   return (
-    <div className="mx-auto max-w-[1180px] space-y-6 pb-12">
+    <div className="rk-page-in mx-auto max-w-[1180px] space-y-6 pb-12">
       <section
-        className="relative overflow-hidden rounded-xl p-5 md:p-6"
+        className={`relative overflow-hidden rounded-xl p-5 md:p-6 ${active ? "" : "rk-hero-mesh"}`}
         style={{
-          background: "var(--bg-surface)",
+          backgroundColor: "var(--bg-surface)",
           border: `1px solid ${active ? "var(--accent)" : "var(--border-subtle)"}`,
-          backgroundImage: active ? undefined : "var(--hero-glow)",
+          boxShadow: active ? "0 0 0 3px var(--accent-tint)" : undefined,
         }}
         onDragOver={(e) => {
           e.preventDefault();
@@ -188,8 +188,12 @@ export function Home({
             className="rk-dropwell mt-4 flex w-full items-center justify-center gap-3 px-4 py-6 text-center cursor-pointer"
           >
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-              style={{ background: "var(--accent-tint)", color: "var(--accent)" }}
+              className="rk-drop-icon rk-float flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+              style={{
+                background: "linear-gradient(135deg, rgba(232,93,42,0.22), rgba(139,92,246,0.20))",
+                border: "1px solid var(--accent-border)",
+                color: "var(--accent)",
+              }}
             >
               <Upload className="h-4 w-4" />
             </span>
@@ -291,25 +295,35 @@ export function Home({
               <div className="border-t p-4" style={{ borderColor: "var(--border-subtle)" }}>
                 <SectionLabel>What do you want to do?</SectionLabel>
                 <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
-                  {detection.suggested_tools.slice(0, 8).map((suggestion) => {
+                  {detection.suggested_tools.slice(0, 8).map((suggestion, idx) => {
                     const full = toolBySlug.get(suggestion.slug);
+                    const CatIcon = full ? CATEGORY_ICONS[full.primary_category] : Layers;
                     return (
                       <button
                         key={suggestion.slug}
                         type="button"
                         disabled={!full}
                         onClick={() => full && onSelectTool(full, true)}
-                        className="rk-card flex items-start justify-between gap-2 p-3 text-left cursor-pointer disabled:opacity-50"
+                        className="rk-card rk-pop-in flex items-start justify-between gap-2.5 p-3 text-left cursor-pointer disabled:opacity-50"
+                        style={{
+                          ...(full ? categoryCssVars(full.primary_category) : {}),
+                          animationDelay: `${idx * 35}ms`,
+                        } as React.CSSProperties}
                       >
-                        <div className="min-w-0">
-                          <div className="truncate text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
-                            {suggestion.title}
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <span className="rk-card-icon mt-0.5 h-8 w-8 shrink-0">
+                            <CatIcon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
+                              {suggestion.title}
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                              {full?.description ?? suggestion.action_group}
+                            </p>
                           </div>
-                          <p className="mt-0.5 line-clamp-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                            {full?.description ?? suggestion.action_group}
-                          </p>
                         </div>
-                        <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: "var(--accent)" }} />
+                        <ArrowRight className="rk-card-arrow mt-1 h-3.5 w-3.5 shrink-0" style={{ color: "var(--cat-accent, var(--accent))" }} />
                       </button>
                     );
                   })}
@@ -362,25 +376,34 @@ export function Home({
               {recent.length} tool{recent.length === 1 ? "" : "s"}
             </span>
           </div>
-          <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-            {recent.map((tool) => (
-              <button
-                key={tool.slug}
-                type="button"
-                onClick={() => onSelectTool(tool)}
-                className="rk-card flex items-center justify-between gap-2 p-3 text-left cursor-pointer"
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
-                    {tool.title}
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {recent.map((tool, idx) => {
+              const Icon = CATEGORY_ICONS[tool.primary_category];
+              return (
+                <button
+                  key={tool.slug}
+                  type="button"
+                  onClick={() => onSelectTool(tool)}
+                  className="rk-card rk-pop-in flex items-center justify-between gap-2.5 p-3 text-left cursor-pointer"
+                  style={{ ...categoryCssVars(tool.primary_category), animationDelay: `${idx * 35}ms` } as React.CSSProperties}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="rk-card-icon h-8 w-8 shrink-0">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
+                        {tool.title}
+                      </div>
+                      <div className="truncate text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        {tool.description}
+                      </div>
+                    </div>
                   </div>
-                  <div className="truncate text-[11px]" style={{ color: "var(--text-muted)" }}>
-                    {tool.description}
-                  </div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--text-muted)" }} />
-              </button>
-            ))}
+                  <ArrowRight className="rk-card-arrow h-3.5 w-3.5 shrink-0" style={{ color: "var(--text-muted)" }} />
+                </button>
+              );
+            })}
           </div>
         </section>
       ) : null}
@@ -392,35 +415,44 @@ export function Home({
             Press ⌘K to search all {tools.length || 551}
           </span>
         </div>
-        <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
-          {popular.map((tool) => (
-            <button
-              key={tool.slug}
-              type="button"
-              onClick={() => onSelectTool(tool)}
-              className="rk-card flex flex-col gap-1 p-3 text-left cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10.5px] font-medium" style={{ color: "var(--text-muted)" }}>
-                  {CATEGORY_META[tool.primary_category]?.label ?? tool.primary_category}
-                </span>
-                <ArrowRight className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
-              </div>
-              <div className="text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
-                {tool.title}
-              </div>
-              <p className="line-clamp-2 text-[11px] leading-snug" style={{ color: "var(--text-secondary)" }}>
-                {tool.description}
-              </p>
-            </button>
-          ))}
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {popular.map((tool, idx) => {
+            const Icon = CATEGORY_ICONS[tool.primary_category];
+            return (
+              <button
+                key={tool.slug}
+                type="button"
+                onClick={() => onSelectTool(tool)}
+                className="rk-card rk-pop-in flex flex-col gap-2 p-3.5 text-left cursor-pointer"
+                style={{ ...categoryCssVars(tool.primary_category), animationDelay: `${idx * 35}ms` } as React.CSSProperties}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rk-card-icon h-9 w-9 shrink-0">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="rk-cat-pill rounded-full px-2 py-0.5 text-[10px] font-medium">
+                    {CATEGORY_META[tool.primary_category]?.label ?? tool.primary_category}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <div className="truncate text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                    {tool.title}
+                  </div>
+                  <ArrowRight className="rk-card-arrow h-3.5 w-3.5 shrink-0" style={{ color: "var(--text-muted)" }} />
+                </div>
+                <p className="line-clamp-2 text-[11px] leading-snug" style={{ color: "var(--text-secondary)" }}>
+                  {tool.description}
+                </p>
+              </button>
+            );
+          })}
         </div>
       </section>
 
       <section className="space-y-2.5">
         <SectionLabel>Browse by category</SectionLabel>
-        <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-          {ALL_CATEGORIES.map((catId) => {
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {ALL_CATEGORIES.map((catId, idx) => {
             const meta = CATEGORY_META[catId];
             const Icon = CATEGORY_ICONS[catId];
             return (
@@ -428,23 +460,21 @@ export function Home({
                 key={catId}
                 type="button"
                 onClick={() => onSelectCategory(catId)}
-                className="rk-card flex items-center gap-3 p-3 text-left cursor-pointer"
+                className="rk-card rk-pop-in flex items-center gap-3 p-3.5 text-left cursor-pointer"
+                style={{ ...categoryCssVars(catId), animationDelay: `${idx * 25}ms` } as React.CSSProperties}
               >
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                  style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)" }}
-                >
-                  <Icon className="h-4 w-4" />
+                <span className="rk-card-icon h-10 w-10 shrink-0">
+                  <Icon className="h-[18px] w-[18px]" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
+                  <div className="text-[13px] font-semibold" style={{ color: "var(--text-primary)" }}>
                     {meta.label}
                   </div>
                   <div className="truncate text-[11px]" style={{ color: "var(--text-muted)" }}>
                     {meta.shortDesc}
                   </div>
                 </div>
-                <span className="text-[11px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+                <span className="rk-cat-pill rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums">
                   {counts[catId] ?? 0}
                 </span>
               </button>
