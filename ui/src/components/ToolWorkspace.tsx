@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Briefcase,
-  ChevronDown,
-  ChevronRight,
   Code2,
   Database,
   FileArchive,
@@ -15,13 +13,12 @@ import {
   Play,
   Share2,
   Shield,
-  SlidersHorizontal,
   Terminal,
   Type,
   Waypoints,
   Wrench,
 } from "lucide-react";
-import { Badge, Banner, Button, Panel, SectionLabel, Textarea } from "./ui";
+import { Badge, Banner, Button, Panel, SectionLabel } from "./ui";
 import { ToolFields } from "./ToolFields";
 import { ToolInput } from "./ToolInput";
 import { ToolResult } from "./ToolResult";
@@ -33,9 +30,7 @@ import { MARKDOWN_STUDIO_MODES, MarkdownStudio } from "./studios/MarkdownStudio"
 import { REGEX_STUDIO_MODES, RegexStudio } from "./studios/RegexStudio";
 import {
   BrowserInfoStudio,
-  CAPTURE_STUDIO_MODES,
   KeyboardTesterStudio,
-  MediaCaptureStudio,
 } from "./studios/SystemStudios";
 import { CATEGORY_META, categoryCssVars } from "../lib/categories";
 import { buildFieldParams, initialFieldValues } from "../lib/buildParams";
@@ -102,11 +97,6 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
   const [inputPaths, setInputPaths] = useState<string[]>([]);
   const [fieldValues, setFieldValues] = useState<FieldValues>(() => initialValues(contract));
 
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [outputPath, setOutputPath] = useState("");
-  const [outputDir, setOutputDir] = useState("");
-  const [jsonParamsText, setJsonParamsText] = useState("{}");
-
   const [running, setRunning] = useState(false);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +110,6 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
   const isMarkdownStudio = MARKDOWN_STUDIO_MODES.has(tool.mode);
   const isBrowserInfo = tool.mode === "browser-info";
   const isKeyboardTester = tool.mode === "keyboard-tester";
-  const isCaptureStudio = CAPTURE_STUDIO_MODES.has(tool.mode);
   const hasStandaloneStudio = isBrowserInfo || isKeyboardTester;
   const hasLiveStudio =
     isCssStudio ||
@@ -128,18 +117,13 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
     isRegexStudio ||
     isDiffStudio ||
     isJwtStudio ||
-    isMarkdownStudio ||
-    isCaptureStudio;
+    isMarkdownStudio;
 
   // Reset the workbench when the tool changes, and accept a drop-zone handoff.
   useEffect(() => {
     setError(null);
     setResult(null);
     setElapsedMs(null);
-    setShowAdvanced(false);
-    setOutputPath("");
-    setOutputDir("");
-    setJsonParamsText("{}");
     setFieldValues(initialValues(contract));
     setInputPaths([]);
     setInputText(tool.engine === "WebPlayground" && contract.example ? contract.example.value : "");
@@ -190,15 +174,6 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
       });
       if (missing) throw new Error(`“${missing.label}” is required.`);
 
-      let extraParams: Record<string, unknown> = {};
-      if (jsonParamsText.trim() && jsonParamsText.trim() !== "{}") {
-        const parsed = JSON.parse(jsonParamsText);
-        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-          throw new Error("Advanced JSON must be an object.");
-        }
-        extraParams = parsed as Record<string, unknown>;
-      }
-
       const params: Record<string, unknown> = buildFieldParams(contract, fieldValues);
 
       if (contract.input === "text") {
@@ -218,21 +193,6 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
         }
       }
 
-      if (outputPath.trim()) params.output_path = outputPath.trim();
-      if (outputDir.trim()) params.output_dir = outputDir.trim();
-
-      const merged = { ...params, ...extraParams };
-
-      if (contract.interactive && contract.inputOptional && inputPaths.length === 0) {
-        setResult({
-          output:
-            contract.note ??
-            "Use the live capture panel to record, or drop an existing file to inspect it.",
-        });
-        setElapsedMs(Math.round(performance.now() - started));
-        return;
-      }
-
       if (!isTauriRuntime()) {
         setResult({
           output: `Browser preview: launch the rustyKit desktop app to run ${tool.title}.`,
@@ -241,7 +201,7 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
         return;
       }
 
-      const response = await executeTool(tool.slug, merged);
+      const response = await executeTool(tool.slug, params);
       setResult(response);
       setElapsedMs(Math.round(performance.now() - started));
     } catch (err) {
@@ -249,21 +209,21 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
     } finally {
       setRunning(false);
     }
-  }, [contract, fieldValues, inputPaths, inputText, jsonParamsText, outputDir, outputPath, tool.slug, tool.title]);
+  }, [contract, fieldValues, inputPaths, inputText, tool.slug, tool.title]);
 
   const runRef = useRef(handleRun);
   runRef.current = handleRun;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !hasStandaloneStudio) {
         e.preventDefault();
         void runRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [hasStandaloneStudio]);
 
   const isTextTool = contract.input === "text";
 
@@ -290,7 +250,6 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
     if (isDiffStudio) return <DiffStudio text={inputText} values={fieldValues} />;
     if (isJwtStudio) return <JwtStudio token={inputText} />;
     if (isMarkdownStudio) return <MarkdownStudio markdown={inputText} />;
-    if (isCaptureStudio) return <MediaCaptureStudio mode={tool.mode} />;
     return null;
   };
 
@@ -355,15 +314,13 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
                 Chain
               </Button>
             ) : null}
-            {!(isCaptureStudio && inputPaths.length === 0) ? (
-              <Button variant="primary" size="lg" loading={running} onClick={() => void handleRun()}>
-                <Play className="h-3.5 w-3.5 fill-current" />
-                <span>{running ? "Running…" : contract.action}</span>
-                <span className="ml-1 hidden rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium sm:inline">
-                  ⌘↵
-                </span>
-              </Button>
-            ) : null}
+            <Button variant="primary" size="lg" loading={running} onClick={() => void handleRun()}>
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span>{running ? "Running…" : contract.action}</span>
+              <span className="ml-1 hidden rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium sm:inline">
+                ⌘↵
+              </span>
+            </Button>
           </div>
         ) : null}
       </header>
@@ -403,56 +360,6 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
                 {contract.note}
               </p>
             ) : null}
-
-            <div className="pt-2" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-              <button
-                type="button"
-                onClick={() => setShowAdvanced((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-[11.5px] font-medium cursor-pointer"
-                style={{ color: "var(--text-muted)" }}
-              >
-                {showAdvanced ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                <SlidersHorizontal className="h-3 w-3" />
-                Advanced
-              </button>
-
-              {showAdvanced ? (
-                <div className="mt-3 space-y-3">
-                  {contract.input !== "text" && contract.input !== "none" ? (
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      <label className="block">
-                        <span className="rk-label">Output file path</span>
-                        <input
-                          value={outputPath}
-                          onChange={(e) => setOutputPath(e.target.value)}
-                          placeholder="Optional"
-                          className="rk-input rk-input-mono"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="rk-label">Output folder</span>
-                        <input
-                          value={outputDir}
-                          onChange={(e) => setOutputDir(e.target.value)}
-                          placeholder="Optional"
-                          className="rk-input rk-input-mono"
-                        />
-                      </label>
-                    </div>
-                  ) : null}
-                  <label className="block">
-                    <span className="rk-label">Extra JSON parameters</span>
-                    <Textarea
-                      rows={3}
-                      mono
-                      value={jsonParamsText}
-                      spellCheck={false}
-                      onChange={(e) => setJsonParamsText(e.target.value)}
-                    />
-                  </label>
-                </div>
-              ) : null}
-            </div>
 
             {contract.input === "none" && contract.fields.length === 0 ? (
               <Banner>

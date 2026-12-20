@@ -187,30 +187,6 @@ export const MEDIA_MISC_CONTRACTS: Record<string, ToolContract> = {
   "video-thumbnails": video("Generate thumbnails", [
     num("count", "Thumbnails", { defaultValue: 4, min: 1, max: 100 }),
   ], { resultKind: "images", note: FFMPEG }),
-  "webcam-photo": fileContract(ANY_FILTER, "Inspect capture", [], {
-    inputOptional: true,
-    interactive: true,
-    note: "Captures from the webcam in the desktop studio. Drop an existing photo to inspect it instead.",
-    resultKind: "image",
-  }),
-  "screen-recorder": fileContract(ANY_FILTER, "Inspect recording", [], {
-    inputOptional: true,
-    interactive: true,
-    note: "Records the screen in the desktop studio. Drop an existing recording to inspect it instead.",
-    resultKind: "video",
-  }),
-  "voice-recorder": fileContract(ANY_FILTER, "Inspect recording", [], {
-    inputOptional: true,
-    interactive: true,
-    note: "Records the microphone in the desktop studio. Drop an existing audio file to convert it instead.",
-    resultKind: "audio",
-  }),
-  "webcam-recorder": fileContract(ANY_FILTER, "Inspect recording", [], {
-    inputOptional: true,
-    interactive: true,
-    note: "Records the webcam in the desktop studio. Drop an existing recording to inspect it instead.",
-    resultKind: "video",
-  }),
 
   /* ------------------------------- Archive ------------------------------- */
   "hex-viewer": fileContract(ANY_FILTER, "View hex", [

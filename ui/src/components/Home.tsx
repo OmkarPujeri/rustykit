@@ -155,7 +155,7 @@ export function Home({
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div className="max-w-xl space-y-1.5">
             <div className="flex items-center gap-2">
-              <Badge tone="accent">{tools.length || 551} offline tools</Badge>
+              <Badge tone="accent">{tools.length || 547} offline tools</Badge>
               <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                 No uploads. No accounts. No telemetry.
               </span>
@@ -412,7 +412,7 @@ export function Home({
         <div className="flex items-center justify-between">
           <SectionLabel>Popular tools</SectionLabel>
           <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-            Press ⌘K to search all {tools.length || 551}
+            Press ⌘K to search all {tools.length || 547}
           </span>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">

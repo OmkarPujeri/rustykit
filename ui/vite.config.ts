@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 
 const host = process.env.TAURI_DEV_HOST;
-// The real 551-tool catalog lives in the Rust workspace; share it instead of
+// The real 547-tool catalog lives in the Rust workspace; share it instead of
 // maintaining a stale browser-preview copy.
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 

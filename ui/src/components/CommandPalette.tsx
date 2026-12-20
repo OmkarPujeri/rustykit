@@ -244,7 +244,7 @@ export function CommandPalette({
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${tools.length || 551} tools…`}
+            placeholder={`Search ${tools.length || 547} tools…`}
             aria-label="Search tools"
             className="w-full bg-transparent text-[14px] outline-none"
             style={{ color: "var(--text-primary)" }}

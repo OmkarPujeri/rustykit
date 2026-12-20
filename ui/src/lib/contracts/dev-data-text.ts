@@ -516,7 +516,7 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
     txt("table_name", "Table name", { defaultValue: "records" }),
     chk("infer_types", "Infer column types", true),
   ]), { resultKind: "code", outputExt: "sql" }),
-  "json-formatter": T("Format JSON", [num("indent", "Indent spaces", { defaultValue: 2, min: 0, max: 8 })], { resultKind: "json", outputExt: "json", example: { label: "Sample JSON", value: '{"name":"rustyKit","offline":true,"tools":551}' } }),
+  "json-formatter": T("Format JSON", [num("indent", "Indent spaces", { defaultValue: 2, min: 0, max: 8 })], { resultKind: "json", outputExt: "json", example: { label: "Sample JSON", value: '{"name":"rustyKit","offline":true,"tools":547}' } }),
   "json-minifier": T("Minify JSON", [], { resultKind: "json", outputExt: "json" }),
   "json-validator": T("Validate JSON", [], { resultKind: "keyvalue", outputExt: "json" }),
   "json-viewer": T("View JSON tree", [], { resultKind: "json", outputExt: "json" }),
@@ -567,7 +567,7 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
   "yaml-json": textContract("Convert YAML ↔ JSON", [
     seg("direction", "Direction", [["json", "YAML → JSON"], ["yaml", "JSON → YAML"]], { defaultValue: "json" }),
     num("indent", "Indent spaces", { defaultValue: 2, min: 0, max: 8 }),
-  ], { resultKind: "code", outputExt: "json", textPlaceholder: "name: rustyKit\ntools: 551" }),
+  ], { resultKind: "code", outputExt: "json", textPlaceholder: "name: rustyKit\ntools: 547" }),
   "mock-data-generator": C("Generate mock data", [
     num("count", "Rows", { defaultValue: 10, min: 1, max: 1000 }),
     sel("format", "Format", [["json", "JSON"], ["csv", "CSV"]], { defaultValue: "json" }),
@@ -593,7 +593,7 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
   ], { resultKind: "keyvalue", coerce: { values: "number-list", weights: "number-list" } }),
 
   /* -------------------------------- Text --------------------------------- */
-  "markdown-editor": textContract("Preview Markdown", [], { textPlaceholder: "# Title\n\nWrite Markdown…", resultKind: "code", outputExt: "html", example: { label: "Sample Markdown", value: "# Release notes\n\n**v0.2** ships 551 tools.\n\n- Fast\n- Offline\n- Clean" } }),
+  "markdown-editor": textContract("Preview Markdown", [], { textPlaceholder: "# Title\n\nWrite Markdown…", resultKind: "code", outputExt: "html", example: { label: "Sample Markdown", value: "# Release notes\n\n**v0.1** ships 547 tools.\n\n- Fast\n- Offline\n- Clean" } }),
   "markdown-preview": textContract("Preview Markdown", [], { textPlaceholder: "# Title\n\nWrite Markdown…", resultKind: "code", outputExt: "html" }),
   "markdown-to-html": textContract("Convert to HTML", [], { resultKind: "code", outputExt: "html", textPlaceholder: "# Title\n\nWrite Markdown…" }),
   "html-to-markdown": textContract("Convert to Markdown", [], { resultKind: "text", outputExt: "md", textPlaceholder: "<h1>Hello</h1><p>World</p>" }),

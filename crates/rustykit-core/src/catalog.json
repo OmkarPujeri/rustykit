@@ -48,7 +48,7 @@
     "categories": [
       "Images"
     ],
-    "description": "Convert images between PNG, JPG, WebP, AVIF, and BMP formats inside your browser.",
+    "description": "Convert images between PNG, JPG, WebP, AVIF, and BMP formats locally on your device.",
     "engine": "Image",
     "mode": "image-convert",
     "accepted_inputs": [
@@ -2148,29 +2148,6 @@
     "supports_pipeline": true
   },
   {
-    "slug": "webcam-photo",
-    "title": "Webcam Photo",
-    "primary_category": "Images",
-    "categories": [
-      "Images",
-      "Media"
-    ],
-    "description": "Capture snapshots directly from your browser webcam with mirror toggle and PNG download.",
-    "engine": "Media",
-    "mode": "webcam-photo",
-    "accepted_inputs": [
-      "Text"
-    ],
-    "tags": [
-      "webcam",
-      "photo",
-      "images",
-      "media"
-    ],
-    "supports_batch": false,
-    "supports_pipeline": false
-  },
-  {
     "slug": "pdf-merge",
     "title": "PDF Merge",
     "primary_category": "Pdf",
@@ -2565,7 +2542,7 @@
     "categories": [
       "Pdf"
     ],
-    "description": "Measure PDF byte size, page count, and per-page point dimensions in your browser.",
+    "description": "Measure PDF byte size, page count, and per-page point dimensions offline.",
     "engine": "Pdf",
     "mode": "pdf-size-analyzer",
     "accepted_inputs": [
@@ -2852,7 +2829,7 @@
     "categories": [
       "Pdf"
     ],
-    "description": "Inspect PDF metadata, producer details, and page layout dimensions inside your browser.",
+    "description": "Inspect PDF metadata, producer details, and page layout dimensions offline.",
     "engine": "Pdf",
     "mode": "pdf-fonts",
     "accepted_inputs": [
@@ -2962,7 +2939,7 @@
     "categories": [
       "Pdf"
     ],
-    "description": "Help See how to export a Word document as a PDF.",
+    "description": "Convert a Word document (.docx) to PDF offline (uses LibreOffice for full layout, or native text extraction).",
     "engine": "Pdf",
     "mode": "docx-to-pdf",
     "accepted_inputs": [
@@ -2983,7 +2960,7 @@
     "categories": [
       "Pdf"
     ],
-    "description": "Help See how to export PowerPoint slides as a PDF.",
+    "description": "Convert PowerPoint slides (.pptx) to PDF offline (uses LibreOffice for full layout, or native text extraction).",
     "engine": "Pdf",
     "mode": "pptx-to-pdf",
     "accepted_inputs": [
@@ -3177,7 +3154,7 @@
       "Pdf",
       "Security"
     ],
-    "description": "Check PDF password removal guidance; browser-side decryption is currently unavailable locally.",
+    "description": "Remove password protection from an encrypted PDF offline using qpdf.",
     "engine": "Pdf",
     "mode": "pdf-unlock",
     "accepted_inputs": [
@@ -5825,7 +5802,7 @@
     "categories": [
       "Developer"
     ],
-    "description": "Write and execute JavaScript snippets in a browser sandbox with live console output.",
+    "description": "Write and execute JavaScript snippets in a sandboxed offline preview.",
     "engine": "WebPlayground",
     "mode": "javascript-playground",
     "accepted_inputs": [
@@ -7986,7 +7963,7 @@
     "categories": [
       "Design"
     ],
-    "description": "Clean, inspect, preview, and convert uploaded SVG vector markup inside your browser.",
+    "description": "Clean, inspect, preview, and convert SVG vector markup offline.",
     "engine": "Dev",
     "mode": "svg-tools",
     "accepted_inputs": [
@@ -9000,7 +8977,7 @@
     "categories": [
       "Utilities"
     ],
-    "description": "Generate unbiased integers or decimals within custom bounds using cryptographic browser randomness.",
+    "description": "Generate unbiased integers or decimals within custom bounds using cryptographic randomness.",
     "engine": "Calc",
     "mode": "random-number",
     "accepted_inputs": [
@@ -11273,48 +11250,6 @@
     "supports_pipeline": true
   },
   {
-    "slug": "screen-recorder",
-    "title": "Screen Recorder",
-    "primary_category": "Media",
-    "categories": [
-      "Media"
-    ],
-    "description": "Capture your desktop screen, window, or tab with audio and export WebM video.",
-    "engine": "Media",
-    "mode": "screen-recorder",
-    "accepted_inputs": [
-      "Text"
-    ],
-    "tags": [
-      "screen",
-      "recorder",
-      "media"
-    ],
-    "supports_batch": false,
-    "supports_pipeline": false
-  },
-  {
-    "slug": "voice-recorder",
-    "title": "Voice Recorder",
-    "primary_category": "Media",
-    "categories": [
-      "Media"
-    ],
-    "description": "Record microphone voice audio in your browser and download a clean WebM file.",
-    "engine": "Media",
-    "mode": "voice-recorder",
-    "accepted_inputs": [
-      "Text"
-    ],
-    "tags": [
-      "voice",
-      "recorder",
-      "media"
-    ],
-    "supports_batch": false,
-    "supports_pipeline": false
-  },
-  {
     "slug": "video-to-gif",
     "title": "Video To GIF",
     "primary_category": "Media",
@@ -11385,7 +11320,7 @@
     "categories": [
       "Media"
     ],
-    "description": "Decode MP3, OGG, or WAV audio in browser and export uncompressed WAV files.",
+    "description": "Decode MP3, OGG, or WAV audio locally and export uncompressed WAV or converted files.",
     "engine": "Media",
     "mode": "audio-converter",
     "accepted_inputs": [
@@ -11436,27 +11371,6 @@
     "tags": [
       "extract",
       "audio",
-      "media"
-    ],
-    "supports_batch": false,
-    "supports_pipeline": false
-  },
-  {
-    "slug": "webcam-recorder",
-    "title": "Webcam Recorder",
-    "primary_category": "Media",
-    "categories": [
-      "Media"
-    ],
-    "description": "Record camera video and microphone audio live and save WebM recordings locally.",
-    "engine": "Media",
-    "mode": "webcam-recorder",
-    "accepted_inputs": [
-      "Text"
-    ],
-    "tags": [
-      "webcam",
-      "recorder",
       "media"
     ],
     "supports_batch": false,
@@ -11532,7 +11446,7 @@
     "categories": [
       "Media"
     ],
-    "description": "Inspect local video files in your browser and capture silent PNG frame previews.",
+    "description": "Inspect local video files offline and capture PNG frame previews.",
     "engine": "Media",
     "mode": "mute-video",
     "accepted_inputs": [
@@ -11974,7 +11888,7 @@
     "categories": [
       "Media"
     ],
-    "description": "Inspect local video orientation and dimensions and extract PNG frames in your browser.",
+    "description": "Inspect local video orientation and dimensions and extract PNG frames offline.",
     "engine": "Media",
     "mode": "video-rotate",
     "accepted_inputs": [

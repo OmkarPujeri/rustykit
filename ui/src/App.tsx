@@ -119,7 +119,7 @@ export function App() {
   }, []);
 
   // The real catalog is shared with the Rust workspace, so browser preview
-  // shows the same 551 tools as the desktop app.
+  // shows the same 547 tools as the desktop app.
   useEffect(() => {
     let mounted = true;
     if (!isTauriRuntime()) {

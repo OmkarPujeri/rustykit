@@ -326,8 +326,8 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
     outputExt: "pdf",
     example: { label: "Sample page", value: "<h1>Invoice</h1><p>Thanks for your business.</p><ul><li>Design — $1,200</li><li>Build — $2,800</li></ul>" },
   },
-  "docx-to-pdf": file(OFFICE_FILTER_PDF, "Convert to PDF", [], { resultKind: "pdf", outputExt: "pdf", note: "Requires LibreOffice (soffice)." }),
-  "pptx-to-pdf": file(OFFICE_FILTER_PDF, "Convert to PDF", [], { resultKind: "pdf", outputExt: "pdf", note: "Requires LibreOffice (soffice)." }),  "invoice-generator": formBusiness("Generate invoice"),
+  "docx-to-pdf": file(OFFICE_FILTER_PDF, "Convert to PDF", [], { resultKind: "pdf", outputExt: "pdf", note: "Works offline via native text extraction; installs with LibreOffice get full layout & images." }),
+  "pptx-to-pdf": file(OFFICE_FILTER_PDF, "Convert to PDF", [], { resultKind: "pdf", outputExt: "pdf", note: "Works offline via native slide extraction; installs with LibreOffice get full layout & images." }),  "invoice-generator": formBusiness("Generate invoice"),
   "receipt-generator": formBusiness("Generate receipt"),
   "quote-generator": formBusiness("Generate quote"),
   "purchase-order": formBusiness("Generate purchase order"),
@@ -822,7 +822,7 @@ function mockupFields(title: string): FieldSpec[] {
 function socialFields(size: string): FieldSpec[] {
   return [
     txt("title", "Headline", { placeholder: "Shipping offline tools", required: true }),
-    txt("subtitle", "Subtitle", { placeholder: "551 utilities in one app" }),
+    txt("subtitle", "Subtitle", { placeholder: "547 utilities in one app" }),
     txt("description", "Supporting line", { placeholder: "Optional" }),
     txt("initials", "Initials", { placeholder: "RK" }),
     txt("size", "Size", { defaultValue: size, placeholder: `${size}`, helper: "WidthxHeight. Empty uses the platform preset." }),

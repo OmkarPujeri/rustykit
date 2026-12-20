@@ -353,6 +353,7 @@ const DEFAULT_TEXT_KEYS = [
   "url",
   "query",
   "result",
+  "body",
   "public_key",
   "private_key_pem",
 ];
@@ -374,6 +375,16 @@ export function extractPrimaryText(
     const v = result[k];
     if (typeof v !== "string" || v.length === 0) continue;
     if (v.startsWith("data:image") && k !== "data_uri" && k !== "base64") continue;
+    if (outputExt === "json") {
+      const trimmed = v.trim();
+      if ((trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]"))) {
+        try {
+          return JSON.stringify(JSON.parse(trimmed), null, 2);
+        } catch {
+          return v;
+        }
+      }
+    }
     return v;
   }
   return null;
@@ -406,6 +417,8 @@ const METRIC_KEYS: [string, string][] = [
   ["bpm", "BPM"],
   ["passes", "Checks"],
   ["is_prime", "Prime"],
+  ["status", "Status"],
+  ["elapsed_ms", "Time"],
 ];
 
 export function extractMetrics(result: Record<string, unknown>): MetricPill[] {
@@ -451,6 +464,7 @@ export function extractMetrics(result: Record<string, unknown>): MetricPill[] {
       if (key === "reading_seconds") value = `${Math.max(1, Math.round(v))}s`;
       if (key === "sample_rate") value = `${v.toLocaleString()} Hz`;
       if (key === "frequency_hz") value = `${v.toFixed(0)} Hz`;
+      if (key === "elapsed_ms") value = `${v} ms`;
       if (key === "width" || key === "height") value = `${v}px`;
       if (key === "percentile" || key === "percent") value = `${v}%`;
       if (key === "is_prime") value = v ? "Yes" : "No";
@@ -490,7 +504,7 @@ const KV_SKIP = new Set([
   "yaml", "xml", "csv", "output_path", "output_paths", "byte_size", "original_bytes",
   "compressed_bytes", "bytes_in", "bytes_out", "page_count", "part_count", "width",
   "height", "duration_secs", "channels", "sample_rate", "words", "characters", "chars",
-  "lines", "sentences", "paragraphs",
+  "lines", "sentences", "paragraphs", "body", "status", "elapsed_ms",
 ]);
 
 export function extractKeyValueRows(

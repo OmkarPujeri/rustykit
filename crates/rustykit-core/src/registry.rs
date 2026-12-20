@@ -231,7 +231,7 @@ mod tests {
     #[test]
     fn registry_loads_all_551_tools() {
         let reg = ToolRegistry::global();
-        assert_eq!(reg.len(), 551);
+        assert_eq!(reg.len(), 547);
         assert!(reg.get("pdf-merge").is_some());
         assert!(reg.get("json-studio").is_some());
         assert!(reg.get("dxf-viewer").is_some());
