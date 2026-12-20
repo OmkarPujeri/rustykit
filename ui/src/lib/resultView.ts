@@ -21,6 +21,7 @@ export interface MetricPill {
 export interface TableView {
   columns: string[];
   rows: Record<string, string>[];
+  totalRows?: number;
 }
 
 export function estimateBase64Bytes(b64: string): number {
@@ -534,9 +535,9 @@ export function extractTable(result: Record<string, unknown>): TableView | null 
       }
       return out;
     });
-    const columns = Array.from(new Set(rows.flatMap((r) => Object.keys(r)))).slice(0, 10);
+    const columns = Array.from(new Set(rows.flatMap((r) => Object.keys(r)))).slice(0, 12);
     if (columns.length === 0) continue;
-    return { columns, rows };
+    return { columns, rows, totalRows: arr.length };
   }
   return null;
 }

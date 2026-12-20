@@ -143,6 +143,61 @@ export function Field({
   );
 }
 
+export function ColorField({
+  id,
+  value,
+  placeholder = "#e85d2a",
+  disabled,
+  onChange,
+}: {
+  id?: string;
+  value: string;
+  placeholder?: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const trimmed = value.trim();
+  const isEmpty = trimmed.length === 0;
+  const swatchHex = /^#[0-9a-fA-F]{6}$/.test(trimmed)
+    ? trimmed
+    : /^#[0-9a-fA-F]{3}$/.test(trimmed)
+      ? `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`
+      : /^#[0-9a-fA-F]{6}$/.test(placeholder.trim())
+        ? placeholder.trim()
+        : "#e85d2a";
+  return (
+    <div className="flex items-center gap-2">
+      <label
+        className={`relative flex h-9 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg ${isEmpty ? "rk-checkerboard" : ""}`}
+        style={{
+          background: isEmpty ? undefined : swatchHex,
+          border: "1px solid var(--border-strong)",
+          opacity: disabled ? 0.5 : 1,
+        }}
+        title={isEmpty ? "Unset — click to pick a color" : `Pick color (${swatchHex})`}
+      >
+        <input
+          type="color"
+          value={swatchHex}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          aria-label="Color swatch"
+        />
+      </label>
+      <TextInput
+        id={id}
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        spellCheck={false}
+        className="rk-input-mono uppercase"
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
 export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`rk-input ${className}`} {...props} />;
 }

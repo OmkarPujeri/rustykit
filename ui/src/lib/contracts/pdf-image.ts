@@ -5,6 +5,7 @@ import {
   PHOTO_FILTER,
   area,
   chk,
+  clr,
   date,
   fileContract,
   fileContract as file,
@@ -391,7 +392,7 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
   ]),
   "image-border": img("Add border", [
     num("border_width", "Border width", { defaultValue: 12, min: 0, unit: "px" }),
-    txt("color", "Border color", { placeholder: "#111827" }),
+    clr("color", "Border color", { placeholder: "#111827" }),
     num("padding", "Padding", { defaultValue: 0, min: 0, unit: "px" }),
   ]),
   "rounded-corners": img("Round corners", [
@@ -501,7 +502,7 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
     txt("bottom_text", "Bottom text", { placeholder: "BOTTOM TEXT" }),
   ]),
   "image-redact": photo("Redact image", [    sel("method", "Method", [["black", "Black box"], ["blur", "Blur"], ["pixelate", "Pixelate"]], { defaultValue: "black" }),
-    txt("color", "Box color", { placeholder: "#000000" }),
+    clr("color", "Box color", { placeholder: "#000000" }),
     num("block_size", "Pixel size", { defaultValue: 14, min: 2, max: 80, showIf: (v) => v.method === "pixelate" }),
     num("x", "X", { placeholder: "Auto" }),
     num("y", "Y", { placeholder: "Auto" }),
@@ -549,22 +550,22 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
   "emboss-image": photo("Emboss image"),
   "edge-detection": photo("Detect edges"),
   "duotone-generator": photo("Apply duotone", [
-    txt("shadow_color", "Shadow color", { defaultValue: "#12194a" }),
-    txt("highlight_color", "Highlight color", { defaultValue: "#f472b6" }),
+    clr("shadow_color", "Shadow color", { defaultValue: "#12194a" }),
+    clr("highlight_color", "Highlight color", { defaultValue: "#f472b6" }),
   ]),
   "posterize-image": photo("Posterize image", [rng("levels", "Color levels", 2, 32, { defaultValue: 4 })]),
   "threshold-image": photo("Threshold image", [rng("threshold", "Cutoff", 0, 255, { defaultValue: 128 })]),
   "halftone-generator": photo("Halftone image", [
     num("dot_spacing", "Dot spacing", { defaultValue: 8, min: 2, max: 64, unit: "px" }),
-    txt("dot_color", "Dot color", { placeholder: "#0f172a" }),
-    txt("bg_color", "Background", { placeholder: "#ffffff" }),
+    clr("dot_color", "Dot color", { placeholder: "#0f172a" }),
+    clr("bg_color", "Background", { placeholder: "#ffffff" }),
   ]),
   "pixel-art-maker": photo("Make pixel art", [
     num("pixel_size", "Pixel size", { defaultValue: 8, min: 2, max: 128 }),
     rng("levels", "Palette levels", 2, 32, { defaultValue: 6 }),
   ]),
   "colorize-image": photo("Colorize image", [
-    txt("color", "Tint color", { placeholder: "#3b82f6" }),
+    clr("color", "Tint color", { placeholder: "#3b82f6" }),
     rng("strength", "Strength", 0, 1, { defaultValue: 0.75, step: 0.05 }),
   ]),
   "vignette-effect": photo("Add vignette", [
@@ -590,23 +591,23 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
     sel("type", "Type", [["", "All four"], "protanopia", "deuteranopia", "tritanopia", "achromatopsia"], { defaultValue: "" }),
   ]),
   "remove-background": photo("Remove background", [
-    txt("target_color", "Key color", { placeholder: "Auto (corner sample)" }),
-    txt("bg_color", "Replacement background", { placeholder: "Transparent" }),
+    clr("target_color", "Key color", { placeholder: "Auto (corner sample)" }),
+    clr("bg_color", "Replacement background", { placeholder: "Transparent" }),
   ]),
   "remove-white-background": photo("Remove white background"),
   "signature-extractor": photo("Extract signature", [
-    txt("ink_color", "Ink color", { placeholder: "#000000" }),
+    clr("ink_color", "Ink color", { placeholder: "#000000" }),
     num("color", "Color tolerance", { placeholder: "Default" }),
   ]),
   "green-screen-remover": photo("Remove green screen", [
-    txt("key_color", "Key color", { placeholder: "#00ff00" }),
+    clr("key_color", "Key color", { placeholder: "#00ff00" }),
     num("screen", "Tolerance", { placeholder: "Default" }),
   ]),
   "screenshot-studio": photo("Frame screenshot", [
     num("padding", "Padding", { defaultValue: 64, min: 0, max: 300, unit: "px" }),
     num("radius", "Corner radius", { defaultValue: 16, min: 0, max: 80, unit: "px" }),
-    txt("color1", "Background start", { placeholder: "#6366f1" }),
-    txt("color2", "Background end", { placeholder: "#ec4899" }),
+    clr("color1", "Background start", { placeholder: "#6366f1" }),
+    clr("color2", "Background end", { placeholder: "#ec4899" }),
   ]),
   "browser-mockup": photo("Browser mockup", mockupFields("https://rustykit.dev")),
   "macos-window-frame": photo("macOS window", mockupFields("RustyKit")),
@@ -627,8 +628,8 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
   "profile-picture-maker": file(PHOTO_FILTER, "Create avatar", [
     txt("initials", "Initials", { placeholder: "RK", helper: "Used when no photo is selected." }),
     num("size", "Size", { defaultValue: 800, min: 64, max: 2048, unit: "px" }),
-    txt("color1", "Gradient start", { placeholder: "#3b82f6" }),
-    txt("color2", "Gradient end", { placeholder: "#8b5cf6" }),
+    clr("color1", "Gradient start", { placeholder: "#3b82f6" }),
+    clr("color2", "Gradient end", { placeholder: "#8b5cf6" }),
   ], { resultKind: "image", inputOptional: true, inputLabel: "Photo (optional)" }),
   "favicon-generator": photo("Generate favicons", [
     txt("app_name", "App name", { placeholder: "rustyKit" }),
@@ -641,7 +642,7 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
     fields: [
       txt("text", "Letters", { defaultValue: "RK" }),
       num("size", "Size", { defaultValue: 256, min: 16, max: 1024, unit: "px" }),
-      txt("color", "Background", { placeholder: "#e85d2a" }),
+      clr("color", "Background", { placeholder: "#e85d2a" }),
       sel("shape", "Shape", ["rounded", "circle", "square"], { defaultValue: "rounded" }),
     ],
     resultKind: "image",
@@ -654,8 +655,8 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
       num("width", "Width", { defaultValue: 800, min: 16, max: 4096, unit: "px" }),
       num("height", "Height", { defaultValue: 600, min: 16, max: 4096, unit: "px" }),
       txt("text", "Label", { placeholder: "800x600" }),
-      txt("bg_color", "Background", { placeholder: "#cbd5e1" }),
-      txt("text_color", "Text color", { placeholder: "#334155" }),
+      clr("bg_color", "Background", { placeholder: "#cbd5e1" }),
+      clr("text_color", "Text color", { placeholder: "#334155" }),
       sel("format", "Format", ["png", "svg"], { defaultValue: "png" }),
     ],
     resultKind: "image",
@@ -667,8 +668,8 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
       num("width", "Width", { defaultValue: 1920, min: 16, max: 4096 }),
       num("height", "Height", { defaultValue: 1080, min: 16, max: 4096 }),
       sel("type", "Style", [["linear", "Linear gradient"], ["radial", "Radial glow"], ["solid", "Solid"]], { defaultValue: "linear" }),
-      txt("color1", "Color one", { placeholder: "#0f172a" }),
-      txt("color2", "Color two", { placeholder: "#4f46e5" }),
+      clr("color1", "Color one", { placeholder: "#0f172a" }),
+      clr("color2", "Color two", { placeholder: "#4f46e5" }),
     ],
     resultKind: "image",
   },
@@ -715,7 +716,7 @@ export const PDF_IMAGE_CONTRACTS: Record<string, ToolContract> = {
     fields: [
       num("width", "Width", { defaultValue: 512, min: 1, max: 8192, unit: "px" }),
       num("height", "Height", { defaultValue: 512, min: 1, max: 8192, unit: "px" }),
-      txt("bg_color", "Background", { placeholder: "Transparent" }),
+      clr("bg_color", "Background", { placeholder: "Transparent" }),
     ],
     resultKind: "image",
     example: { label: "Orange dot", value: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#141416"/><circle cx="64" cy="64" r="34" fill="#E85D2A"/></svg>' },
@@ -813,8 +814,8 @@ function mockupFields(title: string): FieldSpec[] {
     txt("title", "Window title", { defaultValue: title }),
     num("padding", "Backdrop padding", { defaultValue: 56, min: 0, max: 300, unit: "px" }),
     chk("dark", "Dark chrome", true),
-    txt("color1", "Backdrop start", { placeholder: "#0f172a" }),
-    txt("color2", "Backdrop end", { placeholder: "#312e81" }),
+    clr("color1", "Backdrop start", { placeholder: "#0f172a" }),
+    clr("color2", "Backdrop end", { placeholder: "#312e81" }),
   ];
 }
 
@@ -825,8 +826,8 @@ function socialFields(size: string): FieldSpec[] {
     txt("description", "Supporting line", { placeholder: "Optional" }),
     txt("initials", "Initials", { placeholder: "RK" }),
     txt("size", "Size", { defaultValue: size, placeholder: `${size}`, helper: "WidthxHeight. Empty uses the platform preset." }),
-    txt("color1", "Background start", { placeholder: "#0f172a" }),
-    txt("color2", "Background end", { placeholder: "#4f46e5" }),
+    clr("color1", "Background start", { placeholder: "#0f172a" }),
+    clr("color2", "Background end", { placeholder: "#4f46e5" }),
   ];
 }
 

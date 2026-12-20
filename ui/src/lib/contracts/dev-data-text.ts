@@ -1,10 +1,12 @@
 import {
   ANY_FILTER,
   chk,
+  clr,
   fileContract,
   formContract,
   num,
   pw,
+  rng,
   seg,
   sel,
   textContract,
@@ -24,13 +26,6 @@ const C = (
   fields: FieldSpec[],
   extra: Partial<ToolContract> = {}
 ): ToolContract => formContract(action, fields, { ...extra });
-
-const cssGen = (action: string): ToolContract =>
-  C(action, [], {
-    resultKind: "code",
-    outputExt: "css",
-    note: "Generates a curated default snippet — copy it and tweak the values.",
-  });
 
 const FMT_DELIM = (extra: FieldSpec[] = []): FieldSpec[] => [
   sel("delimiter", "Delimiter", [
@@ -87,10 +82,26 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
   /* --------------------------------- Dev --------------------------------- */
   "jwt-decoder": T("Decode JWT", [
     pw("secret", "Verification key", { placeholder: "Optional" }),
-  ], { resultKind: "json", outputExt: "json" }),
+  ], {
+    resultKind: "json",
+    outputExt: "json",
+    textPlaceholder: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+    example: {
+      label: "Sample JWT",
+      value: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vIiwibmFtZSI6InJ1c3R5S2l0IERlbW8iLCJyb2xlIjoiZGV2ZWxvcGVyIiwiaWF0IjoxNzM0MzAwMDAwLCJleHAiOjE5MDAwMDAwMDB9.demo-signature-placeholder",
+    },
+  }),
   "jwt-inspect": T("Inspect JWT", [
     pw("secret", "Verification key", { placeholder: "Optional" }),
-  ], { resultKind: "json", outputExt: "json" }),
+  ], {
+    resultKind: "json",
+    outputExt: "json",
+    textPlaceholder: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+    example: {
+      label: "Sample JWT",
+      value: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vIiwibmFtZSI6InJ1c3R5S2l0IERlbW8iLCJyb2xlIjoiZGV2ZWxvcGVyIiwiaWF0IjoxNzM0MzAwMDAwLCJleHAiOjE5MDAwMDAwMDB9.demo-signature-placeholder",
+    },
+  }),
   "jwt-generator": textContract("Sign JWT", [
     pw("secret", "Signing secret", { placeholder: "At least one character", required: true }),
     sel("algorithm", "Algorithm", ["HS256", "HS384", "HS512"], { defaultValue: "HS256" }),
@@ -318,20 +329,20 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
   "css-formatter": T("Format CSS", [], { resultKind: "code", outputExt: "css" }),
   "css-minifier": T("Minify CSS", [], { resultKind: "code", outputExt: "css" }),
   "color-tools": C("Convert color", [
-    txt("color", "Color", { defaultValue: "#E85D2A", placeholder: "#E85D2A" }),
+    clr("color", "Color", { defaultValue: "#e85d2a", placeholder: "#e85d2a" }),
   ], { resultKind: "keyvalue" }),
   "palette-generator": C("Generate palette", [
-    txt("color", "Base color", { defaultValue: "#E85D2A" }),
+    clr("color", "Base color", { defaultValue: "#e85d2a" }),
   ], { resultKind: "keyvalue" }),
   "contrast-checker": C("Check contrast", [
-    txt("fg", "Foreground", { defaultValue: "#FAFAFA" }),
-    txt("bg", "Background", { defaultValue: "#09090B" }),
+    clr("fg", "Foreground", { defaultValue: "#fafafa" }),
+    clr("bg", "Background", { defaultValue: "#09090b" }),
   ], { resultKind: "keyvalue" }),
   "clamp-generator": C("Generate clamp()", [
     num("min_px", "Min", { defaultValue: 16, min: 0, unit: "px" }),
     num("max_px", "Max", { defaultValue: 32, min: 0, unit: "px" }),
-    num("min_vw", "Viewport min", { defaultValue: 420, min: 1, unit: "vw" }),
-    num("max_vw", "Viewport max", { defaultValue: 1200, min: 1, unit: "vw" }),
+    num("min_vw", "Viewport min", { defaultValue: 420, min: 1, unit: "px" }),
+    num("max_vw", "Viewport max", { defaultValue: 1200, min: 1, unit: "px" }),
   ], { resultKind: "code", outputExt: "css" }),
   "responsive-font-calculator": C("Calculate responsive font", [
     num("min_px", "Min size", { defaultValue: 16, min: 1, unit: "px" }),
@@ -364,23 +375,95 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
     num("base", "Base spacing", { defaultValue: 4, min: 1, unit: "px" }),
     num("ratio", "Ratio", { defaultValue: 2, min: 1.01, step: 0.01 }),
   ], { resultKind: "table" }),
-  "svg-tools": T("Process SVG", [], { resultKind: "code", outputExt: "svg", textPlaceholder: "<svg>…</svg>" }),
-  "svg-optimizer": T("Optimize SVG", [], { resultKind: "code", outputExt: "svg", textPlaceholder: "<svg>…</svg>" }),
-  "svg-inspector": T("Inspect SVG", [], { resultKind: "keyvalue", textPlaceholder: "<svg>…</svg>" }),
-  "gradient-generator": cssGen("Generate gradient"),
-  "css-shadow": cssGen("Generate shadow"),
-  "border-radius": cssGen("Generate border radius"),
-  "font-pairing": C("Suggest font pairing", [], { resultKind: "keyvalue", note: "Returns a curated pairing suggestion." }),
-  "font-inspector": C("Inspect font stack", [], { resultKind: "keyvalue", note: "Returns a curated font-stack reference." }),
-  "text-shadow-generator": cssGen("Generate text shadow"),
-  "glassmorphism-generator": cssGen("Generate glassmorphism"),
-  "neumorphism-generator": cssGen("Generate neumorphism"),
-  "neo-brutalism-generator": cssGen("Generate neo-brutalism"),
-  "css-button-generator": cssGen("Generate button CSS"),
-  "css-blob-generator": cssGen("Generate blob CSS"),
-  "css-noise-generator": cssGen("Generate noise CSS"),
-  "browser-info": C("Read browser info", [], { interactive: true, note: "Reads the webview environment in the desktop app.", resultKind: "keyvalue" }),
-  "keyboard-tester": C("Test keyboard", [], { interactive: true, note: "Press keys in the desktop app to inspect the events.", resultKind: "keyvalue" }),
+  "svg-tools": T("Process SVG", [
+    chk("strip_comments", "Remove comments", true),
+    chk("strip_metadata", "Remove metadata & title/desc", true),
+  ], { resultKind: "code", outputExt: "svg", textPlaceholder: "<svg>…</svg>" }),
+  "svg-optimizer": T("Optimize SVG", [
+    chk("strip_comments", "Remove comments", true),
+    chk("strip_metadata", "Remove metadata & title/desc", true),
+  ], { resultKind: "code", outputExt: "svg", textPlaceholder: "<svg>…</svg>", example: { label: "Sample SVG", value: '<?xml version="1.0" encoding="UTF-8"?>\n<!-- icon comment -->\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">\n  <metadata>Generated by designer</metadata>\n  <path d="M12 2L2 22h20L12 2z" fill="#e85d2a" />\n</svg>' } }),
+  "svg-inspector": T("Inspect SVG", [], { resultKind: "keyvalue", textPlaceholder: "<svg>…</svg>", example: { label: "Sample SVG", value: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#e85d2a"/><path d="M8 12l3 3 5-6" stroke="#fafafa" stroke-width="2" fill="none"/></svg>' } }),
+  "gradient-generator": C("Generate gradient", [
+    seg("type", "Type", [["linear", "Linear"], ["radial", "Radial"], ["conic", "Conic"]], { defaultValue: "linear" }),
+    rng("angle", "Angle", 0, 360, { defaultValue: 135, unit: "°", showIf: (v) => v.type !== "radial" }),
+    clr("color1", "Start color", { defaultValue: "#e85d2a" }),
+    clr("color2", "End color", { defaultValue: "#f59e0b" }),
+    clr("color3", "Third stop (optional)", { defaultValue: "", placeholder: "Optional" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "css-shadow": C("Generate shadow", [
+    rng("x", "Offset X", -60, 60, { defaultValue: 0, unit: "px" }),
+    rng("y", "Offset Y", -60, 60, { defaultValue: 12, unit: "px" }),
+    rng("blur", "Blur", 0, 120, { defaultValue: 32, unit: "px" }),
+    rng("spread", "Spread", -40, 40, { defaultValue: -8, unit: "px" }),
+    rng("opacity", "Opacity", 0, 1, { defaultValue: 0.35, step: 0.01 }),
+    clr("color", "Shadow color", { defaultValue: "#000000" }),
+    chk("inset", "Inset shadow"),
+  ], { resultKind: "code", outputExt: "css" }),
+  "border-radius": C("Generate border radius", [
+    rng("tl", "Top left", 0, 120, { defaultValue: 16, unit: "px" }),
+    rng("tr", "Top right", 0, 120, { defaultValue: 16, unit: "px" }),
+    rng("br", "Bottom right", 0, 120, { defaultValue: 16, unit: "px" }),
+    rng("bl", "Bottom left", 0, 120, { defaultValue: 16, unit: "px" }),
+    seg("unit", "Unit", [["px", "px"], ["%", "%"], ["rem", "rem"]], { defaultValue: "px" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "font-pairing": C("Suggest font pairing", [
+    sel("style", "Mood", [["modern", "Modern UI"], ["editorial", "Editorial"], ["tech", "Technical"], ["humanist", "Humanist"], ["brutalist", "Expressive"]], { defaultValue: "modern" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "font-inspector": C("Inspect font stack", [
+    seg("family", "Category", [["sans", "Sans-serif"], ["serif", "Serif"], ["mono", "Monospace"]], { defaultValue: "sans" }),
+  ], { resultKind: "keyvalue" }),
+  "text-shadow-generator": C("Generate text shadow", [
+    rng("x", "Offset X", -30, 30, { defaultValue: 0, unit: "px" }),
+    rng("y", "Offset Y", -30, 30, { defaultValue: 4, unit: "px" }),
+    rng("blur", "Blur", 0, 48, { defaultValue: 14, unit: "px" }),
+    rng("opacity", "Opacity", 0, 1, { defaultValue: 0.45, step: 0.01 }),
+    clr("color", "Color", { defaultValue: "#000000" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "glassmorphism-generator": C("Generate glassmorphism", [
+    rng("blur", "Backdrop blur", 0, 40, { defaultValue: 16, unit: "px" }),
+    rng("opacity", "Fill opacity", 0, 0.8, { defaultValue: 0.14, step: 0.01 }),
+    rng("border_opacity", "Border opacity", 0, 0.8, { defaultValue: 0.22, step: 0.01 }),
+    rng("saturation", "Saturation", 100, 250, { defaultValue: 160, unit: "%" }),
+    clr("color", "Tint color", { defaultValue: "#ffffff" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "neumorphism-generator": C("Generate neumorphism", [
+    clr("color", "Base surface", { defaultValue: "#e0e5ec" }),
+    rng("distance", "Distance", 2, 32, { defaultValue: 10, unit: "px" }),
+    rng("blur", "Blur", 0, 64, { defaultValue: 20, unit: "px" }),
+    rng("intensity", "Intensity", 0.05, 0.35, { defaultValue: 0.15, step: 0.01 }),
+    seg("shape", "Shape", [["flat", "Flat"], ["pressed", "Pressed"], ["concave", "Concave"], ["convex", "Convex"]], { defaultValue: "flat" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "neo-brutalism-generator": C("Generate neo-brutalism", [
+    clr("bg_color", "Background", { defaultValue: "#fde047" }),
+    clr("border_color", "Border", { defaultValue: "#111111" }),
+    clr("shadow_color", "Hard shadow", { defaultValue: "#111111" }),
+    rng("border_width", "Border width", 1, 10, { defaultValue: 3, unit: "px" }),
+    rng("offset", "Shadow offset", 0, 20, { defaultValue: 6, unit: "px" }),
+    rng("radius", "Radius", 0, 24, { defaultValue: 8, unit: "px" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "css-button-generator": C("Generate button CSS", [
+    clr("bg_color", "Background", { defaultValue: "#e85d2a" }),
+    clr("text_color", "Text color", { defaultValue: "#ffffff" }),
+    rng("padding_x", "Horizontal padding", 8, 48, { defaultValue: 20, unit: "px" }),
+    rng("padding_y", "Vertical padding", 4, 24, { defaultValue: 10, unit: "px" }),
+    rng("radius", "Radius", 0, 48, { defaultValue: 8, unit: "px" }),
+    rng("font_size", "Font size", 11, 24, { defaultValue: 14, unit: "px" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "css-blob-generator": C("Generate blob CSS", [
+    rng("tl", "Top curve", 10, 90, { defaultValue: 62, unit: "%" }),
+    rng("tr", "Right curve", 10, 90, { defaultValue: 38, unit: "%" }),
+    rng("br", "Bottom curve", 10, 90, { defaultValue: 46, unit: "%" }),
+    rng("bl", "Left curve", 10, 90, { defaultValue: 54, unit: "%" }),
+    clr("color", "Fill color", { defaultValue: "#e85d2a" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "css-noise-generator": C("Generate noise CSS", [
+    rng("opacity", "Opacity", 0.02, 0.5, { defaultValue: 0.14, step: 0.01 }),
+    rng("frequency", "Grain frequency", 0.1, 2, { defaultValue: 0.8, step: 0.05 }),
+    rng("size", "Tile size", 64, 512, { defaultValue: 200, unit: "px" }),
+  ], { resultKind: "code", outputExt: "css" }),
+  "browser-info": C("Read browser info", [], { interactive: true, resultKind: "keyvalue" }),
+  "keyboard-tester": C("Test keyboard", [], { interactive: true, resultKind: "keyvalue" }),
 
   /* -------------------------------- Data --------------------------------- */
   "csv-to-json": T("Convert to JSON", DATA_HEADER_OPTIONS([chk("infer_types", "Infer numbers and booleans")]), { resultKind: "json", outputExt: "json", textPlaceholder: "name,role\nAda,engineer\nGrace,admiral" }),

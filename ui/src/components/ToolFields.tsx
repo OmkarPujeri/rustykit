@@ -1,4 +1,4 @@
-import { ItemsEditor, RangeField, SegmentedControl, Select, Textarea, TextInput } from "./ui";
+import { ColorField, ItemsEditor, RangeField, SegmentedControl, Select, Textarea, TextInput } from "./ui";
 import type { FieldSpec, FieldValues } from "../lib/toolContract";
 
 interface ToolFieldsProps {
@@ -94,6 +94,14 @@ export function ToolFields({ fields, values, onChange, disabled }: ToolFieldsPro
                 value={stringValue}
                 disabled={disabled}
                 onChange={(e) => onChange(field.key, e.target.value)}
+              />
+            ) : field.type === "color" ? (
+              <ColorField
+                id={id}
+                value={stringValue}
+                placeholder={field.placeholder}
+                disabled={disabled}
+                onChange={(v) => onChange(field.key, v)}
               />
             ) : (
               <div className="relative">

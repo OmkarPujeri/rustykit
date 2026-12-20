@@ -12,7 +12,8 @@ export type FieldType =
   | "range"
   | "textarea"
   | "date"
-  | "items";
+  | "items"
+  | "color";
 
 export interface FieldOption {
   value: string;
@@ -190,6 +191,13 @@ export const items = (key: string, label: string, extra: Extra = {}): FieldSpec 
   key,
   label,
   type: "items",
+  ...extra,
+});
+
+export const clr = (key: string, label: string, extra: Extra = {}): FieldSpec => ({
+  key,
+  label,
+  type: "color",
   ...extra,
 });
 
