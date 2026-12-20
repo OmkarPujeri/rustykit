@@ -9,7 +9,10 @@
 ## Current Status
 - **Phase:** v0.1.0 Studio UX & Engine Gap Pass completed (2026-12-20).
 - **Verification Snapshot:**
-  - `cargo test --workspace`: **62/62 baseline passing** + new `engine-dev` CSS/SVG unit tests (re-run targeted crates & full verification logged in `docs/audit-report.md`).
+  - `cargo test --package rustykit --test all_551_tools`: **544/551 tools passed** with `poppler`, `qpdf`, and `ffmpeg` installed and **real output / magic-byte validation** (0 failures; 2 need LibreOffice `soffice`, 4 live hardware capture, 1 offline-guarded `http-client`).
+  - `cargo test --package rustykit --test deep_audit`: **4/4 suites passed** (`qpdf --check` 0 warnings, `pdfinfo`, `ffprobe`, exact image dimensions, NIST hashes, AES-256-GCM + 256 KB binary round-trip, QR gen→scan, JWT, messy CSV, JSON flatten→unflatten, Unicode ZIP, local `127.0.0.1` HTTP mock).
+  - **Real bugs caught & fixed by `deep_audit`:** pruned skipped `XRef`/`ObjStm`/`Linearized` objects in `engine-pdf` `save_doc` so trailer `/Size` strictly matches highest written object ID (eliminates `qpdf --check` warnings); added `input`/`text` key support to `engine-image` `svg_to_png`.
+  - `cargo test -p engine-pdf -p engine-dev`: **PASS** (`4/4` `engine-dev`, `7/7` `engine-pdf`).
   - `cargo clippy --workspace --all-targets`: 0 errors.
   - `npm --prefix ui run build`: 0 TypeScript / Vite errors; chunks split into `catalog`, `contracts`, `react`, `icons`.
   - `npm --prefix ui run audit:contracts`: **551/551 tool contracts resolved**, 0 engine-default gaps, 0 duplicate ownership; writes `docs/ui-audit.md`; now enforced in `.github/workflows/ci.yml`.
