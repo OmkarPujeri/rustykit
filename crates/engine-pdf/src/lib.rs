@@ -739,12 +739,18 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
             let bytes = read_primary_bytes(&params)?;
             let header = str_param(&params, &["header"]);
             let footer = str_param(&params, &["footer"]);
-            let default_date = if mode == "pdf-add-date" {
-                Some("2026-12-15")
+            let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+            let date_owned = if mode == "pdf-add-date" {
+                str_param(&params, &["date", "date_text"])
+                    .filter(|s| !s.trim().is_empty())
+                    .map(|s| s.to_string())
+                    .or(Some(today))
             } else {
-                None
+                str_param(&params, &["date", "date_text"])
+                    .filter(|s| !s.trim().is_empty())
+                    .map(|s| s.to_string())
             };
-            let date = str_param(&params, &["date", "date_text"]).or(default_date);
+            let date = date_owned.as_deref();
             let out = header_footer_pdf(&bytes, header, footer, date)?;
             finalize_pdf_output(mode, out, &params, json!({}))
         }
