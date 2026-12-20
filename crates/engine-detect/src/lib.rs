@@ -944,7 +944,16 @@ fn build_result(
     magic_hex: String,
     details: Vec<String>,
 ) -> DetectionResult {
-    let suggested_tools = ToolRegistry::global().suggest_for_input(detected_kind, 8);
+    let mut suggested_tools = ToolRegistry::global().suggest_for_input(detected_kind, 12);
+    let label_lower = format_label.to_lowercase();
+    if label_lower.contains(".docx") || label_lower.contains(".doc") {
+        suggested_tools.retain(|t| t.slug != "pptx-to-pdf");
+    } else if label_lower.contains(".pptx") || label_lower.contains(".ppt") {
+        suggested_tools.retain(|t| t.slug != "docx-to-pdf");
+    } else if !label_lower.contains(".docx") && !label_lower.contains(".pptx") {
+        suggested_tools.retain(|t| t.slug != "docx-to-pdf" && t.slug != "pptx-to-pdf");
+    }
+    suggested_tools.truncate(8);
     let suggested_pipelines = build_suggested_pipelines(detected_kind);
 
     DetectionResult {

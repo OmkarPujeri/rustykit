@@ -371,12 +371,110 @@ pub fn rasterize_pdf_pages(
     Ok(rendered)
 }
 
-pub fn office_to_pdf(input_path: &Path) -> KitResult<Vec<u8>> {
-    let soffice = discover_soffice().ok_or_else(|| {
-        KitError::ExternalToolMissing(
-            "LibreOffice (`soffice`) is required to convert DOCX/PPTX files to PDF; install LibreOffice or export as PDF from your office suite".to_string(),
-        )
-    })?;
+fn decode_xml_entities(input: &str) -> String {
+    input
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&#10;", "\n")
+        .replace("&#13;", "")
+        .replace("&#9;", "\t")
+}
+
+fn extract_tag_runs(xml: &str, open_tag: &str, close_tag: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cursor = xml;
+    while let Some(start) = cursor.find(open_tag) {
+        let after_open = &cursor[start + open_tag.len()..];
+        let Some(gt) = after_open.find('>') else {
+            break;
+        };
+        // Skip self-closing tags like <w:t/>
+        if gt > 0 && after_open.as_bytes()[gt - 1] == b'/' {
+            cursor = &after_open[gt + 1..];
+            continue;
+        }
+        let body_start = &after_open[gt + 1..];
+        let Some(end) = body_start.find(close_tag) else {
+            break;
+        };
+        let raw = &body_start[..end];
+        if !raw.is_empty() {
+            out.push(decode_xml_entities(raw));
+        }
+        cursor = &body_start[end + close_tag.len()..];
+    }
+    out
+}
+
+fn extract_office_text(input_path: &Path) -> KitResult<String> {
+    use std::io::Read;
+    let file = std::fs::File::open(input_path)?;
+    let mut archive = zip::ZipArchive::new(file)
+        .map_err(|e| KitError::InvalidInput(format!("Not a valid Office ZIP container: {e}")))?;
+
+    let ext = input_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+
+    let mut sections: Vec<String> = Vec::new();
+
+    if ext == "pptx" || archive.by_name("ppt/presentation.xml").is_ok() {
+        let mut slide_names: Vec<(usize, String)> = Vec::new();
+        for i in 0..archive.len() {
+            if let Ok(entry) = archive.by_index(i) {
+                let name = entry.name().to_string();
+                if let Some(rest) = name.strip_prefix("ppt/slides/slide") {
+                    if let Some(num_str) = rest.strip_suffix(".xml") {
+                        if let Ok(num) = num_str.parse::<usize>() {
+                            slide_names.push((num, name));
+                        }
+                    }
+                }
+            }
+        }
+        slide_names.sort_by_key(|(n, _)| *n);
+        for (num, name) in slide_names {
+            if let Ok(mut entry) = archive.by_name(&name) {
+                let mut xml = String::new();
+                let _ = entry.read_to_string(&mut xml);
+                let runs = extract_tag_runs(&xml, "<a:t", "</a:t>");
+                if !runs.is_empty() {
+                    sections.push(format!("Slide {num}\n{}", runs.join("\n")));
+                }
+            }
+        }
+    } else if let Ok(mut doc_xml) = archive.by_name("word/document.xml") {
+        let mut xml = String::new();
+        let _ = doc_xml.read_to_string(&mut xml);
+        for para in xml.split("</w:p>") {
+            let runs = extract_tag_runs(para, "<w:t", "</w:t>");
+            let line = runs.join("").trim().to_string();
+            if !line.is_empty() {
+                sections.push(line);
+            }
+        }
+    } else {
+        return Err(KitError::UnsupportedFormat(
+            "Only .docx and .pptx Office XML containers are supported without LibreOffice"
+                .to_string(),
+        ));
+    }
+
+    if sections.is_empty() {
+        return Ok("(No extractable text found in document)".to_string());
+    }
+    Ok(sections.join("\n\n"))
+}
+
+/// Converts DOCX/PPTX to PDF. Uses LibreOffice (`soffice`) when available for full
+/// visual fidelity, otherwise falls back to native pure-Rust XML text extraction → PDF.
+/// Returns `(pdf_bytes, converter_used)`.
+pub fn office_to_pdf(input_path: &Path) -> KitResult<(Vec<u8>, &'static str)> {
     if !input_path.is_file() {
         return Err(KitError::InvalidInput(format!(
             "Input office file does not exist: {}",
@@ -384,27 +482,38 @@ pub fn office_to_pdf(input_path: &Path) -> KitResult<Vec<u8>> {
         )));
     }
 
-    let out_dir = tempfile::tempdir()?;
-    let out = Command::new(&soffice)
-        .args(["--headless", "--convert-to", "pdf", "--outdir"])
-        .arg(out_dir.path())
-        .arg(input_path)
-        .output()
-        .map_err(|e| KitError::ExecutionFailed(format!("Failed running LibreOffice: {e}")))?;
+    if let Some(soffice) = discover_soffice() {
+        let out_dir = tempfile::tempdir()?;
+        let out = Command::new(&soffice)
+            .args(["--headless", "--convert-to", "pdf", "--outdir"])
+            .arg(out_dir.path())
+            .arg(input_path)
+            .output()
+            .map_err(|e| KitError::ExecutionFailed(format!("Failed running LibreOffice: {e}")))?;
 
-    if !out.status.success() {
-        return Err(KitError::ExecutionFailed(format!(
-            "LibreOffice conversion failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        )));
+        if !out.status.success() {
+            return Err(KitError::ExecutionFailed(format!(
+                "LibreOffice conversion failed: {}",
+                String::from_utf8_lossy(&out.stderr)
+            )));
+        }
+
+        let pdf_file = std::fs::read_dir(out_dir.path())?
+            .filter_map(|e| e.ok().map(|d| d.path()))
+            .find(|p| p.extension().and_then(|e| e.to_str()) == Some("pdf"))
+            .ok_or_else(|| {
+                KitError::ExecutionFailed("LibreOffice produced no PDF output".to_string())
+            })?;
+
+        let bytes = std::fs::read(pdf_file).map_err(KitError::Io)?;
+        return Ok((bytes, "libreoffice"));
     }
 
-    let pdf_file = std::fs::read_dir(out_dir.path())?
-        .filter_map(|e| e.ok().map(|d| d.path()))
-        .find(|p| p.extension().and_then(|e| e.to_str()) == Some("pdf"))
-        .ok_or_else(|| {
-            KitError::ExecutionFailed("LibreOffice produced no PDF output".to_string())
-        })?;
-
-    std::fs::read(pdf_file).map_err(KitError::Io)
+    let extracted = extract_office_text(input_path)?;
+    let title = input_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .map(|s| s.replace('_', " "));
+    let bytes = crate::builder::text_to_pdf_bytes(&extracted, title.as_deref(), 10.5)?;
+    Ok((bytes, "native_text_fallback"))
 }

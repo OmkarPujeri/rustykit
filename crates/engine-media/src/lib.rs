@@ -55,10 +55,6 @@ pub const SUPPORTED_MODES: &[&str] = &[
     "gif-maker-media",
     "video-frames",
     "video-thumbnails",
-    "webcam-photo",
-    "screen-recorder",
-    "voice-recorder",
-    "webcam-recorder",
 ];
 
 pub fn supported_modes() -> &'static [&'static str] {
@@ -936,21 +932,6 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
             }))
         }
 
-        // ---- Live Capture Tools (inspect/convert if recorded input supplied) ----
-        "webcam-photo" | "screen-recorder" | "voice-recorder" | "webcam-recorder" => {
-            if str_param(&params, &["input_path", "input_base64"]).is_some() {
-                let target_mode = if mode == "voice-recorder" {
-                    "audio-converter"
-                } else {
-                    "video-inspector"
-                };
-                return execute(target_mode, params);
-            }
-            Err(KitError::UnsupportedFormat(format!(
-                "'{mode}' captures live hardware devices in the UI; pass recorded 'input_path' or 'input_base64' to inspect or convert"
-            )))
-        }
-
         other => Err(KitError::InvalidInput(format!(
             "Unknown engine-media mode: '{other}'"
         ))),
@@ -971,8 +952,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_39_media_modes_listed() {
-        assert_eq!(SUPPORTED_MODES.len(), 39);
+    fn all_35_media_modes_listed() {
+        assert_eq!(SUPPORTED_MODES.len(), 35);
     }
 
     #[test]

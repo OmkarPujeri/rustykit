@@ -340,8 +340,18 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
             let path = str_param(&params, &["input_path", "path", "file_path"]).ok_or_else(|| {
                 KitError::InvalidInput(format!("Missing 'input_path' for {mode}"))
             })?;
-            let pdf = external::office_to_pdf(Path::new(path))?;
-            finalize_pdf_output(mode, pdf, &params, json!({}))
+            let (pdf, converter) = external::office_to_pdf(Path::new(path))?;
+            let note = if converter == "native_text_fallback" {
+                Some("Converted text offline (native fallback). Install LibreOffice for full images, tables, and layout fidelity.")
+            } else {
+                None
+            };
+            finalize_pdf_output(
+                mode,
+                pdf,
+                &params,
+                json!({ "converter": converter, "note": note }),
+            )
         }
         "invoice-generator"
         | "receipt-generator"

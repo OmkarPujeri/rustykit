@@ -70,6 +70,13 @@ pub fn load_doc(bytes: &[u8]) -> KitResult<Document> {
         // Many real-world PDFs use an empty user password (owner-restricted only).
         // Try unlocking with empty password automatically; otherwise ask user to unlock first.
         if doc.decrypt("").is_err() {
+            // lopdf cannot decrypt AES-256 (V5/R6) owner-restricted PDFs directly;
+            // fall back to qpdf with an empty user password when available.
+            if let Ok(decrypted_bytes) = crate::external::run_qpdf_unlock(bytes, "") {
+                if let Ok(unlocked_doc) = Document::load_mem(&decrypted_bytes) {
+                    return Ok(unlocked_doc);
+                }
+            }
             return Err(KitError::InvalidInput(
                 "This PDF is password-protected. Unlock it first using the PDF Unlock tool."
                     .to_string(),

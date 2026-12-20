@@ -23,7 +23,7 @@ edition = "2021"
 authors = ["OmkarPujeri <omkarpujeri1604@gmail.com>"]
 license = "MIT"
 repository = "https://github.com/OmkarPujeri/rustykit"
-description = "Fast, privacy-first, offline-first desktop utility suite with 551 native Rust tools"
+description = "Fast, privacy-first, offline-first desktop utility suite with 547 native Rust tools"
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }

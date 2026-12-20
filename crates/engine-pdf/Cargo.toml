@@ -16,3 +16,4 @@ image = "0.25"
 base64 = "0.22"
 tempfile = { workspace = true }
 chrono = { workspace = true }
+zip = "2.2"
