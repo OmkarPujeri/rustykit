@@ -1,5 +1,6 @@
 pub mod builder;
 pub mod external;
+pub mod office;
 pub mod ops;
 
 use std::path::{Path, PathBuf};
@@ -341,8 +342,8 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
                 KitError::InvalidInput(format!("Missing 'input_path' for {mode}"))
             })?;
             let (pdf, converter) = external::office_to_pdf(Path::new(path))?;
-            let note = if converter == "native_text_fallback" {
-                Some("Converted text offline (native fallback). Install LibreOffice for full images, tables, and layout fidelity.")
+            let note = if converter == "native_office_renderer" {
+                Some("Converted offline with rustyKit's native Office renderer (headings, lists, tables & images). Install LibreOffice for pixel-exact Word/PowerPoint fidelity.")
             } else {
                 None
             };
@@ -1339,6 +1340,129 @@ mod tests {
             assert!(matches!(res.unwrap_err(), KitError::ExternalToolMissing(_)));
         } else {
             assert!(res.is_ok());
+        }
+    }
+
+    #[test]
+    fn native_office_renderer_handles_headings_tables_bullets_and_images() {
+        use std::io::Write;
+        use zip::write::SimpleFileOptions;
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut png_bytes = Vec::new();
+        let img = image::RgbImage::from_fn(32, 24, |x, y| {
+            image::Rgb([(x * 7) as u8, (y * 10) as u8, 180])
+        });
+        image::DynamicImage::ImageRgb8(img)
+            .write_to(&mut std::io::Cursor::new(&mut png_bytes), image::ImageFormat::Png)
+            .unwrap();
+
+        // 1. Rich DOCX with heading, bold paragraph, bullet list, table, and embedded image
+        let docx_path = dir.path().join("rich.docx");
+        {
+            let file = std::fs::File::create(&docx_path).unwrap();
+            let mut zw = zip::ZipWriter::new(file);
+            let opts = SimpleFileOptions::default();
+
+            zw.start_file("[Content_Types].xml", opts).unwrap();
+            zw.write_all(b"<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>").unwrap();
+
+            zw.start_file("word/_rels/document.xml.rels", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>"#).unwrap();
+
+            zw.start_file("word/media/image1.png", opts).unwrap();
+            zw.write_all(&png_bytes).unwrap();
+
+            zw.start_file("word/document.xml", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>
+                <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Quarterly Report</w:t></w:r></w:p>
+                <w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Executive Summary &amp; Highlights</w:t></w:r></w:p>
+                <w:p><w:pPr><w:numPr/></w:pPr><w:r><w:t>Offline pure-Rust rendering works cleanly</w:t></w:r></w:p>
+                <w:tbl>
+                    <w:tr><w:tc><w:p><w:r><w:t>Metric</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Value</w:t></w:r></w:p></w:tc></w:tr>
+                    <w:tr><w:tc><w:p><w:r><w:t>Tools</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>547</w:t></w:r></w:p></w:tc></w:tr>
+                </w:tbl>
+                <w:p><w:r><w:drawing><a:blip r:embed="rId1"/></w:drawing></w:r></w:p>
+            </w:body></w:document>"#).unwrap();
+            zw.finish().unwrap();
+        }
+
+        let docx_pdf = crate::office::office_to_pdf_native(&docx_path).unwrap();
+        assert!(docx_pdf.starts_with(b"%PDF-"));
+        let docx_doc = load_doc(&docx_pdf).unwrap();
+        assert_eq!(docx_doc.get_pages().len(), 1);
+        let has_image_xobj = docx_doc.objects.values().any(|obj| {
+            obj.as_stream()
+                .ok()
+                .and_then(|s| s.dict.get(b"Subtype").ok())
+                .and_then(|v| v.as_name().ok())
+                == Some(b"Image")
+        });
+        assert!(has_image_xobj, "DOCX PDF should embed image XObject");
+
+        // 2. Two-slide PPTX with heading, bullet, table, and embedded image on slide 2
+        let pptx_path = dir.path().join("deck.pptx");
+        {
+            let file = std::fs::File::create(&pptx_path).unwrap();
+            let mut zw = zip::ZipWriter::new(file);
+            let opts = SimpleFileOptions::default();
+
+            zw.start_file("ppt/presentation.xml", opts).unwrap();
+            zw.write_all(b"<p:presentation/>").unwrap();
+
+            zw.start_file("ppt/slides/slide1.xml", opts).unwrap();
+            zw.write_all(br#"<p:sld><a:p><a:t>Intro Slide</a:t></a:p><a:p><a:t>Point one</a:t></a:p></p:sld>"#).unwrap();
+
+            zw.start_file("ppt/slides/_rels/slide2.xml.rels", opts).unwrap();
+            zw.write_all(br#"<Relationships><Relationship Id="rId1" Target="../media/pic1.png"/></Relationships>"#).unwrap();
+
+            zw.start_file("ppt/media/pic1.png", opts).unwrap();
+            zw.write_all(&png_bytes).unwrap();
+
+            zw.start_file("ppt/slides/slide2.xml", opts).unwrap();
+            zw.write_all(br#"<p:sld><a:p><a:t>Summary Slide</a:t></a:p><a:tbl><a:tr><a:tc><a:p><a:t>ColA</a:t></a:p></a:tc><a:tc><a:p><a:t>ColB</a:t></a:p></a:tc></a:tr></a:tbl><a:blip r:embed="rId1"/></p:sld>"#).unwrap();
+            zw.finish().unwrap();
+        }
+
+        let pptx_pdf = crate::office::office_to_pdf_native(&pptx_path).unwrap();
+        assert!(pptx_pdf.starts_with(b"%PDF-"));
+        let pptx_doc = load_doc(&pptx_pdf).unwrap();
+        assert_eq!(pptx_doc.get_pages().len(), 2, "PPTX should render 1 PDF page per slide");
+
+        // Validate both PDFs with qpdf --check and rasterize via pdftoppm when available
+        if let Some(qpdf_bin) = discover_qpdf() {
+            for (name, pdf_bytes) in [("docx", &docx_pdf), ("pptx", &pptx_pdf)] {
+                let pdf_path = dir.path().join(format!("{name}.pdf"));
+                std::fs::write(&pdf_path, pdf_bytes).unwrap();
+                let chk = std::process::Command::new(&qpdf_bin)
+                    .args(["--check"])
+                    .arg(&pdf_path)
+                    .output()
+                    .unwrap();
+                assert!(
+                    chk.status.success(),
+                    "qpdf --check failed on {name} PDF: stdout={} stderr={}",
+                    String::from_utf8_lossy(&chk.stdout),
+                    String::from_utf8_lossy(&chk.stderr)
+                );
+            }
+        }
+        if let Ok(out_dir) = std::env::var("RUSTYKIT_OFFICE_CHECK_DIR") {
+            let out_p = PathBuf::from(out_dir);
+            std::fs::create_dir_all(&out_p).unwrap();
+            std::fs::write(out_p.join("rich_docx.pdf"), &docx_pdf).unwrap();
+            std::fs::write(out_p.join("deck_pptx.pdf"), &pptx_pdf).unwrap();
+            if let Some(pdftoppm) = rustykit_core::find_binary("pdftoppm") {
+                for name in ["rich_docx", "deck_pptx"] {
+                    let st = std::process::Command::new(&pdftoppm)
+                        .args(["-png", "-r", "120"])
+                        .arg(out_p.join(format!("{name}.pdf")))
+                        .arg(out_p.join(name))
+                        .status()
+                        .unwrap();
+                    assert!(st.success(), "pdftoppm failed on {name}");
+                }
+            }
         }
     }
 }

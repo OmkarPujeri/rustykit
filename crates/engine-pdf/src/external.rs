@@ -29,24 +29,7 @@ pub struct RenderedPage {
 }
 
 fn find_binary(name: &str) -> Option<PathBuf> {
-    let bin_name = if cfg!(windows) && !name.ends_with(".exe") {
-        format!("{name}.exe")
-    } else {
-        name.to_string()
-    };
-    let mut candidates = Vec::new();
-    if let Some(path_var) = std::env::var_os("PATH") {
-        for dir in std::env::split_paths(&path_var) {
-            candidates.push(dir.join(&bin_name));
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        candidates.push(PathBuf::from(&home).join(".local/bin").join(&bin_name));
-    }
-    candidates.push(PathBuf::from("/opt/homebrew/bin").join(&bin_name));
-    candidates.push(PathBuf::from("/usr/local/bin").join(&bin_name));
-    candidates.push(PathBuf::from("/usr/bin").join(&bin_name));
-    candidates.into_iter().find(|p| p.is_file())
+    rustykit_core::find_binary(name)
 }
 
 pub fn discover_qpdf() -> Option<PathBuf> {
@@ -56,7 +39,7 @@ pub fn discover_qpdf() -> Option<PathBuf> {
 pub fn require_qpdf() -> KitResult<PathBuf> {
     discover_qpdf().ok_or_else(|| {
         KitError::ExternalToolMissing(
-            "qpdf is required for PDF encryption/decryption; install via `brew install qpdf` or bundle qpdf sidecar".to_string(),
+            "qpdf is required for PDF encryption/decryption; install it via Optional Packs, `brew install qpdf` (macOS), or `winget install QPDF.QPDF` (Windows)".to_string(),
         )
     })
 }
@@ -371,108 +354,9 @@ pub fn rasterize_pdf_pages(
     Ok(rendered)
 }
 
-fn decode_xml_entities(input: &str) -> String {
-    input
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&#10;", "\n")
-        .replace("&#13;", "")
-        .replace("&#9;", "\t")
-}
-
-fn extract_tag_runs(xml: &str, open_tag: &str, close_tag: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cursor = xml;
-    while let Some(start) = cursor.find(open_tag) {
-        let after_open = &cursor[start + open_tag.len()..];
-        let Some(gt) = after_open.find('>') else {
-            break;
-        };
-        // Skip self-closing tags like <w:t/>
-        if gt > 0 && after_open.as_bytes()[gt - 1] == b'/' {
-            cursor = &after_open[gt + 1..];
-            continue;
-        }
-        let body_start = &after_open[gt + 1..];
-        let Some(end) = body_start.find(close_tag) else {
-            break;
-        };
-        let raw = &body_start[..end];
-        if !raw.is_empty() {
-            out.push(decode_xml_entities(raw));
-        }
-        cursor = &body_start[end + close_tag.len()..];
-    }
-    out
-}
-
-fn extract_office_text(input_path: &Path) -> KitResult<String> {
-    use std::io::Read;
-    let file = std::fs::File::open(input_path)?;
-    let mut archive = zip::ZipArchive::new(file)
-        .map_err(|e| KitError::InvalidInput(format!("Not a valid Office ZIP container: {e}")))?;
-
-    let ext = input_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-
-    let mut sections: Vec<String> = Vec::new();
-
-    if ext == "pptx" || archive.by_name("ppt/presentation.xml").is_ok() {
-        let mut slide_names: Vec<(usize, String)> = Vec::new();
-        for i in 0..archive.len() {
-            if let Ok(entry) = archive.by_index(i) {
-                let name = entry.name().to_string();
-                if let Some(rest) = name.strip_prefix("ppt/slides/slide") {
-                    if let Some(num_str) = rest.strip_suffix(".xml") {
-                        if let Ok(num) = num_str.parse::<usize>() {
-                            slide_names.push((num, name));
-                        }
-                    }
-                }
-            }
-        }
-        slide_names.sort_by_key(|(n, _)| *n);
-        for (num, name) in slide_names {
-            if let Ok(mut entry) = archive.by_name(&name) {
-                let mut xml = String::new();
-                let _ = entry.read_to_string(&mut xml);
-                let runs = extract_tag_runs(&xml, "<a:t", "</a:t>");
-                if !runs.is_empty() {
-                    sections.push(format!("Slide {num}\n{}", runs.join("\n")));
-                }
-            }
-        }
-    } else if let Ok(mut doc_xml) = archive.by_name("word/document.xml") {
-        let mut xml = String::new();
-        let _ = doc_xml.read_to_string(&mut xml);
-        for para in xml.split("</w:p>") {
-            let runs = extract_tag_runs(para, "<w:t", "</w:t>");
-            let line = runs.join("").trim().to_string();
-            if !line.is_empty() {
-                sections.push(line);
-            }
-        }
-    } else {
-        return Err(KitError::UnsupportedFormat(
-            "Only .docx and .pptx Office XML containers are supported without LibreOffice"
-                .to_string(),
-        ));
-    }
-
-    if sections.is_empty() {
-        return Ok("(No extractable text found in document)".to_string());
-    }
-    Ok(sections.join("\n\n"))
-}
-
-/// Converts DOCX/PPTX to PDF. Uses LibreOffice (`soffice`) when available for full
-/// visual fidelity, otherwise falls back to native pure-Rust XML text extraction → PDF.
+/// Converts DOCX/PPTX to PDF. Uses LibreOffice (`soffice`) when available for pixel-exact
+/// layout fidelity, otherwise uses rustyKit's native pure-Rust Office XML renderer
+/// (headings, bold/italic, bullet lists, tables, page breaks, and embedded images).
 /// Returns `(pdf_bytes, converter_used)`.
 pub fn office_to_pdf(input_path: &Path) -> KitResult<(Vec<u8>, &'static str)> {
     if !input_path.is_file() {
@@ -509,11 +393,6 @@ pub fn office_to_pdf(input_path: &Path) -> KitResult<(Vec<u8>, &'static str)> {
         return Ok((bytes, "libreoffice"));
     }
 
-    let extracted = extract_office_text(input_path)?;
-    let title = input_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .map(|s| s.replace('_', " "));
-    let bytes = crate::builder::text_to_pdf_bytes(&extracted, title.as_deref(), 10.5)?;
-    Ok((bytes, "native_text_fallback"))
+    let bytes = crate::office::office_to_pdf_native(input_path)?;
+    Ok((bytes, "native_office_renderer"))
 }
