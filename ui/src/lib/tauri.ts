@@ -101,3 +101,40 @@ export async function revealInFolder(path: string): Promise<void> {
   if (!isTauriRuntime()) return;
   return invoke<void>("reveal_in_folder", { path });
 }
+
+export interface RuntimeDepStatus {
+  id: string;
+  label: string;
+  summary: string;
+  available: boolean;
+  partial_fallback: boolean;
+  source: "override" | "bundled" | "managed" | "system" | "missing";
+  path: string | null;
+  affected_tools: string[];
+  install_mac: string;
+  install_win: string;
+}
+
+export interface RuntimeStatus {
+  platform: string;
+  managed_bin_dir: string;
+  native_audio_decode: boolean;
+  native_office_pdf: boolean;
+  dependencies: RuntimeDepStatus[];
+}
+
+export async function getRuntimeStatus(): Promise<RuntimeStatus | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<RuntimeStatus>("get_runtime_status");
+}
+
+export async function openManagedBinDir(): Promise<string> {
+  return invoke<string>("open_managed_bin_dir");
+}
+
+export async function importRuntimeBinary(
+  depId: string,
+  sourcePath: string
+): Promise<RuntimeStatus> {
+  return invoke<RuntimeStatus>("import_runtime_binary", { depId, sourcePath });
+}

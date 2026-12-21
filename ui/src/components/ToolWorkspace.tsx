@@ -34,7 +34,7 @@ import {
 } from "./studios/SystemStudios";
 import { CATEGORY_META, categoryCssVars } from "../lib/categories";
 import { buildFieldParams, initialFieldValues } from "../lib/buildParams";
-import { executeTool, isTauriRuntime } from "../lib/tauri";
+import { executeTool, isTauriRuntime, type RuntimeStatus } from "../lib/tauri";
 import { resolveContract, type FieldValues, type ToolContract } from "../lib/toolContract";
 import type { Category, StagedInput, ToolDefinition } from "../types/rustykit";
 
@@ -57,6 +57,8 @@ interface ToolWorkspaceProps {
   tool: ToolDefinition;
   staged: StagedInput | null;
   onSendToPipeline: (tool: ToolDefinition, paths: string[]) => void;
+  runtimeStatus?: RuntimeStatus | null;
+  onOpenRuntimeDeps?: () => void;
 }
 
 const INPUT_LABEL: Record<ToolContract["input"], string> = {
@@ -89,9 +91,30 @@ function initialValues(contract: ToolContract): FieldValues {
   return initialFieldValues(contract);
 }
 
-export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceProps) {
+export function ToolWorkspace({
+  tool,
+  staged,
+  onSendToPipeline,
+  runtimeStatus,
+  onOpenRuntimeDeps,
+}: ToolWorkspaceProps) {
   const contract = useMemo(() => resolveContract(tool), [tool]);
   const catMeta = CATEGORY_META[tool.primary_category];
+
+  const missingDep = useMemo(() => {
+    if (!runtimeStatus) return null;
+    // Only surface banner for hard requirements (or sips-only partial PDF rasterizer)
+    return (
+      runtimeStatus.dependencies.find(
+        (d) =>
+          !d.available &&
+          d.id !== "soffice" &&
+          d.id !== "ffprobe" &&
+          d.affected_tools.includes(tool.slug) &&
+          !(d.id === "ffmpeg" && tool.slug === "audio-converter")
+      ) ?? null
+    );
+  }, [runtimeStatus, tool.slug]);
 
   const [inputText, setInputText] = useState("");
   const [inputPaths, setInputPaths] = useState<string[]>([]);
@@ -324,6 +347,21 @@ export function ToolWorkspace({ tool, staged, onSendToPipeline }: ToolWorkspaceP
           </div>
         ) : null}
       </header>
+
+      {missingDep ? (
+        <Banner
+          tone="warning"
+          action={
+            onOpenRuntimeDeps ? (
+              <Button variant="secondary" size="sm" onClick={onOpenRuntimeDeps}>
+                Optional Packs
+              </Button>
+            ) : undefined
+          }
+        >
+          <strong>{missingDep.label}</strong> is not installed. {missingDep.summary}
+        </Banner>
+      ) : null}
 
       {isBrowserInfo ? (
         <BrowserInfoStudio />

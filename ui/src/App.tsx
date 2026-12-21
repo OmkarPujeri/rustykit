@@ -28,6 +28,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { CategoryView } from "./components/CategoryView";
 import { Home } from "./components/Home";
 import { PipelineBuilder, type PipelineSeed } from "./components/PipelineBuilder";
+import { RuntimeDepsModal } from "./components/RuntimeDepsModal";
 import { ToolWorkspace } from "./components/ToolWorkspace";
 import { Button, EmptyState, Kbd } from "./components/ui";
 import { CATALOG, mockDetect } from "./lib/catalog";
@@ -38,7 +39,15 @@ import {
   fileBasename,
 } from "./lib/categories";
 import { navigate, parseRoute, type Route } from "./lib/routing";
-import { detectPath, detectText, isTauriRuntime, listTools, pickFiles } from "./lib/tauri";
+import {
+  detectPath,
+  detectText,
+  getRuntimeStatus,
+  isTauriRuntime,
+  listTools,
+  pickFiles,
+  type RuntimeStatus,
+} from "./lib/tauri";
 import { auditContracts } from "./lib/toolContract";
 import type {
   Category,
@@ -72,6 +81,9 @@ export function App() {
 
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [depsOpen, setDepsOpen] = useState(false);
+  const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus | null>(null);
+  const [loadingRuntime, setLoadingRuntime] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     try {
       return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
@@ -144,6 +156,23 @@ export function App() {
       mounted = false;
     };
   }, []);
+
+  const refreshRuntimeStatus = useCallback(() => {
+    if (!isTauriRuntime()) return;
+    setLoadingRuntime(true);
+    getRuntimeStatus()
+      .then((res) => {
+        if (res) setRuntimeStatus(res);
+      })
+      .catch(() => {
+        /* ignore runtime check failure */
+      })
+      .finally(() => setLoadingRuntime(false));
+  }, []);
+
+  useEffect(() => {
+    refreshRuntimeStatus();
+  }, [refreshRuntimeStatus]);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -397,11 +426,29 @@ export function App() {
         </div>
 
         <div className="flex items-center justify-between px-3 py-2.5" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-          <span className="inline-flex items-center gap-1.5 text-[10.5px]" style={{ color: "var(--text-muted)" }}>
-            <span className="rk-pulse-dot h-2 w-2 rounded-full" style={{ background: "var(--success)" }} />
+          <button
+            type="button"
+            onClick={() => {
+              refreshRuntimeStatus();
+              setDepsOpen(true);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-[10.5px] transition hover:opacity-80"
+            style={{ color: "var(--text-muted)" }}
+            title="Inspect optional local packs & sidecars"
+          >
+            <span
+              className="rk-pulse-dot h-2 w-2 rounded-full"
+              style={{
+                background:
+                  runtimeStatus &&
+                  runtimeStatus.dependencies.some((d) => !d.available && !d.partial_fallback)
+                    ? "var(--warning)"
+                    : "var(--success)",
+              }}
+            />
             <Cpu className="h-3 w-3" style={{ color: "var(--success)" }} />
-            {isTauriRuntime() ? "Rust native" : "Preview"}
-          </span>
+            <span>{isTauriRuntime() ? "Rust native" : "Preview"}</span>
+          </button>
           <button
             type="button"
             onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
@@ -511,7 +558,16 @@ export function App() {
           ) : null}
 
           {route.kind === "tool" && activeTool ? (
-            <ToolWorkspace tool={activeTool} staged={staged} onSendToPipeline={sendToolToPipeline} />
+            <ToolWorkspace
+              tool={activeTool}
+              staged={staged}
+              onSendToPipeline={sendToolToPipeline}
+              runtimeStatus={runtimeStatus}
+              onOpenRuntimeDeps={() => {
+                refreshRuntimeStatus();
+                setDepsOpen(true);
+              }}
+            />
           ) : null}
 
           {route.kind === "tool" && !activeTool ? (
@@ -550,6 +606,15 @@ export function App() {
         onNavigateHome={() => navigate({ kind: "home" })}
         onNavigatePipeline={() => navigate({ kind: "pipeline" })}
         onNavigateCategory={openCategory}
+      />
+
+      <RuntimeDepsModal
+        open={depsOpen}
+        status={runtimeStatus}
+        loading={loadingRuntime}
+        onRefresh={refreshRuntimeStatus}
+        onStatusChange={setRuntimeStatus}
+        onClose={() => setDepsOpen(false)}
       />
     </div>
   );

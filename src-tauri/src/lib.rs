@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use rustykit_core::{
-    DetectionResult, EngineId, KitError, KitResult, PipelineOutput, PipelineStep, ToolDefinition,
-    ToolRegistry,
+    locate_binary, managed_bin_dir, BinarySource, DetectionResult, EngineId, KitError, KitResult,
+    PipelineOutput, PipelineStep, ToolDefinition, ToolRegistry,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 pub fn dispatch_tool(slug: &str, params: Value) -> KitResult<Value> {
@@ -189,6 +189,218 @@ fn infer_output_ext(slug: &str, first_input: Option<&str>) -> &'static str {
     }
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct RuntimeDepStatus {
+    id: String,
+    label: String,
+    summary: String,
+    available: bool,
+    partial_fallback: bool,
+    source: String,
+    path: Option<String>,
+    affected_tools: Vec<String>,
+    install_mac: String,
+    install_win: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct RuntimeStatus {
+    platform: String,
+    managed_bin_dir: String,
+    native_audio_decode: bool,
+    native_office_pdf: bool,
+    dependencies: Vec<RuntimeDepStatus>,
+}
+
+fn source_label(src: BinarySource) -> &'static str {
+    match src {
+        BinarySource::Override => "override",
+        BinarySource::Bundled => "bundled",
+        BinarySource::Managed => "managed",
+        BinarySource::System => "system",
+    }
+}
+
+fn build_runtime_status() -> RuntimeStatus {
+    let dir = managed_bin_dir()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+
+    let qpdf_lookup = locate_binary("qpdf");
+    let raster_lookup = locate_binary("pdftoppm")
+        .or_else(|| locate_binary("mutool"))
+        .or_else(|| locate_binary("gs"))
+        .or_else(|| locate_binary("sips"));
+    let raster_is_sips_only = raster_lookup
+        .as_ref()
+        .map(|l| l.name == "sips")
+        .unwrap_or(false);
+    let ffmpeg_lookup = locate_binary("ffmpeg");
+    let ffprobe_lookup = locate_binary("ffprobe");
+    let soffice_lookup = locate_binary("soffice")
+        .or_else(|| locate_binary("libreoffice"))
+        .or_else(|| {
+            let mac = PathBuf::from("/Applications/LibreOffice.app/Contents/MacOS/soffice");
+            mac.is_file().then_some(rustykit_core::BinaryLookup {
+                name: "soffice".to_string(),
+                path: mac,
+                source: BinarySource::System,
+            })
+        });
+
+    let deps = vec![
+        RuntimeDepStatus {
+            id: "qpdf".into(),
+            label: "qpdf".into(),
+            summary: "AES-256 PDF password protection, unlocking, and permission restrictions.".into(),
+            available: qpdf_lookup.is_some(),
+            partial_fallback: false,
+            source: qpdf_lookup.as_ref().map(|l| source_label(l.source)).unwrap_or("missing").into(),
+            path: qpdf_lookup.map(|l| l.path.to_string_lossy().into_owned()),
+            affected_tools: vec![
+                "pdf-protect".into(),
+                "pdf-unlock".into(),
+                "pdf-change-password".into(),
+                "pdf-restrict".into(),
+            ],
+            install_mac: "brew install qpdf".into(),
+            install_win: "winget install QPDF.QPDF".into(),
+        },
+        RuntimeDepStatus {
+            id: "pdftoppm".into(),
+            label: "PDF Rasterizer (Poppler / MuPDF)".into(),
+            summary: if raster_is_sips_only {
+                "macOS sips detected (single-page PDFs only). Install Poppler for multi-page rendering.".into()
+            } else {
+                "Multi-page PDF → PNG/JPG/WebP rendering, flatten, redact, and viewer thumbnails.".into()
+            },
+            available: raster_lookup.is_some() && !raster_is_sips_only,
+            partial_fallback: raster_is_sips_only,
+            source: raster_lookup.as_ref().map(|l| source_label(l.source)).unwrap_or("missing").into(),
+            path: raster_lookup.map(|l| l.path.to_string_lossy().into_owned()),
+            affected_tools: vec![
+                "pdf-to-images".into(),
+                "pdf-to-png".into(),
+                "pdf-to-jpg".into(),
+                "pdf-to-webp".into(),
+                "pdf-screenshot".into(),
+                "pdf-presentation".into(),
+                "pdf-flatten".into(),
+                "pdf-redact".into(),
+                "pdf-viewer".into(),
+            ],
+            install_mac: "brew install poppler".into(),
+            install_win: "choco install poppler".into(),
+        },
+        RuntimeDepStatus {
+            id: "ffmpeg".into(),
+            label: "FFmpeg".into(),
+            summary: "Video tools and compressed audio encoding (MP3/M4A/AAC/OGG/FLAC). Audio DSP already decodes MP3/M4A/FLAC/OGG natively in Rust.".into(),
+            available: ffmpeg_lookup.is_some(),
+            partial_fallback: true,
+            source: ffmpeg_lookup.as_ref().map(|l| source_label(l.source)).unwrap_or("missing").into(),
+            path: ffmpeg_lookup.as_ref().map(|l| l.path.to_string_lossy().into_owned()),
+            affected_tools: vec![
+                "video-inspector".into(),
+                "video-compress".into(),
+                "video-resize".into(),
+                "video-trim".into(),
+                "mute-video".into(),
+                "video-crop".into(),
+                "video-rotate".into(),
+                "video-speed".into(),
+                "video-converter".into(),
+                "extract-audio".into(),
+                "video-to-gif".into(),
+                "gif-maker-media".into(),
+                "video-frames".into(),
+                "video-thumbnails".into(),
+                "audio-converter".into(),
+            ],
+            install_mac: "brew install ffmpeg".into(),
+            install_win: "winget install Gyan.FFmpeg".into(),
+        },
+        RuntimeDepStatus {
+            id: "ffprobe".into(),
+            label: "FFprobe".into(),
+            summary: "Fast structured video stream metadata inspection (falls back to ffmpeg stderr).".into(),
+            available: ffprobe_lookup.is_some(),
+            partial_fallback: ffmpeg_lookup.is_some(),
+            source: ffprobe_lookup.as_ref().map(|l| source_label(l.source)).unwrap_or("missing").into(),
+            path: ffprobe_lookup.map(|l| l.path.to_string_lossy().into_owned()),
+            affected_tools: vec!["video-inspector".into()],
+            install_mac: "brew install ffmpeg".into(),
+            install_win: "winget install Gyan.FFmpeg".into(),
+        },
+        RuntimeDepStatus {
+            id: "soffice".into(),
+            label: "LibreOffice (optional)".into(),
+            summary: "Pixel-exact Word/PowerPoint layout. Built-in native Rust renderer already handles headings, bold/italic, bullets, tables, and embedded images offline.".into(),
+            available: soffice_lookup.is_some(),
+            partial_fallback: true,
+            source: soffice_lookup.as_ref().map(|l| source_label(l.source)).unwrap_or("missing").into(),
+            path: soffice_lookup.map(|l| l.path.to_string_lossy().into_owned()),
+            affected_tools: vec!["docx-to-pdf".into(), "pptx-to-pdf".into()],
+            install_mac: "brew install --cask libreoffice".into(),
+            install_win: "winget install TheDocumentFoundation.LibreOffice".into(),
+        },
+    ];
+
+    RuntimeStatus {
+        platform: std::env::consts::OS.to_string(),
+        managed_bin_dir: dir,
+        native_audio_decode: true,
+        native_office_pdf: true,
+        dependencies: deps,
+    }
+}
+
+#[tauri::command]
+fn get_runtime_status() -> RuntimeStatus {
+    build_runtime_status()
+}
+
+#[tauri::command]
+async fn open_managed_bin_dir() -> Result<String, String> {
+    let dir = managed_bin_dir().ok_or_else(|| "Could not determine user app-data directory".to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed creating bin directory: {e}"))?;
+    let path_str = dir.to_string_lossy().into_owned();
+    reveal_in_folder(path_str.clone()).await?;
+    Ok(path_str)
+}
+
+#[tauri::command]
+async fn import_runtime_binary(dep_id: String, source_path: String) -> Result<RuntimeStatus, String> {
+    let allowed = ["qpdf", "pdftoppm", "mutool", "gs", "ffmpeg", "ffprobe", "soffice"];
+    if !allowed.contains(&dep_id.as_str()) {
+        return Err(format!("Unsupported runtime binary id: '{dep_id}'"));
+    }
+    let src = PathBuf::from(&source_path);
+    if !src.is_file() {
+        return Err(format!("Selected file does not exist: {source_path}"));
+    }
+    let dir = managed_bin_dir().ok_or_else(|| "Could not determine user app-data directory".to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed creating bin directory: {e}"))?;
+
+    let target_name = if cfg!(windows) && !dep_id.ends_with(".exe") {
+        format!("{dep_id}.exe")
+    } else {
+        dep_id
+    };
+    let dest = dir.join(target_name);
+    std::fs::copy(&src, &dest).map_err(|e| format!("Failed copying binary: {e}"))?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = std::fs::metadata(&dest).map_err(|e| e.to_string())?.permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&dest, perms).map_err(|e| e.to_string())?;
+    }
+
+    Ok(build_runtime_status())
+}
+
 #[tauri::command]
 fn list_tools() -> Vec<ToolDefinition> {
     ToolRegistry::global().all().to_vec()
@@ -349,6 +561,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             list_tools,
+            get_runtime_status,
+            open_managed_bin_dir,
+            import_runtime_binary,
             detect_path,
             detect_text,
             execute_tool,
@@ -398,5 +613,35 @@ mod tests {
         )
         .unwrap();
         assert_eq!(out.step_logs.len(), 2);
+    }
+
+    #[test]
+    fn runtime_status_reports_native_upgrades_and_deps() {
+        let status = build_runtime_status();
+        assert!(status.native_audio_decode);
+        assert!(status.native_office_pdf);
+        assert!(!status.managed_bin_dir.is_empty());
+        let ids: Vec<&str> = status.dependencies.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids, vec!["qpdf", "pdftoppm", "ffmpeg", "ffprobe", "soffice"]);
+        for dep in &status.dependencies {
+            assert!(!dep.affected_tools.is_empty());
+            assert!(!dep.install_mac.is_empty());
+            assert!(!dep.install_win.is_empty());
+        }
+    }
+
+    #[test]
+    fn import_runtime_binary_rejects_disallowed_ids_and_missing_files() {
+        let res_bad = tauri::async_runtime::block_on(import_runtime_binary(
+            "rm -rf".to_string(),
+            "/tmp/nope".to_string(),
+        ));
+        assert!(res_bad.unwrap_err().contains("Unsupported runtime binary id"));
+
+        let res_missing = tauri::async_runtime::block_on(import_runtime_binary(
+            "qpdf".to_string(),
+            "/tmp/definitely-does-not-exist-rustykit-bin".to_string(),
+        ));
+        assert!(res_missing.unwrap_err().contains("does not exist"));
     }
 }
