@@ -38,7 +38,7 @@ Instead of writing 547 isolated screens and functions, collapse the catalog into
 * `engine-crypto`: AES-256-GCM text & file encryption, MD5/SHA-1/SHA-256/SHA-384/SHA-512 file & text hashing, TOTP (`totp-rs`), Ed25519/ECDSA/RSA/SSH key generation (`ring` / `ed25519-dalek` / `rsa`), UUID/NanoID/passwords.
 * `engine-archive`: In-memory/streaming ZIP creation, browsing, extraction, duplicate file finder, batch renamer (`zip`, `walkdir`).
 * `engine-cad`: 2D ASCII/binary DXF parsing and SVG/PNG/PDF export (`dxf` crate).
-* `engine-media`: Tone/noise/DTMF/binaural synthesis, WAV DSP (`hound`, `rubato`), audio/video transcoding, trimming, compression, and GIF creation (FFmpeg).
+* `engine-media`: Pure-Rust audio decoding via `symphonia` (MP3/M4A/AAC/ALAC/FLAC/OGG/Vorbis/WAV), tone/noise/DTMF/binaural synthesis, WAV DSP (`hound`), and video/compressed-audio transcoding via `ffmpeg` (discovered via `rustykit_core::runtime`).
 * `engine-barcodes`: QR codes (standard, Wi-Fi, vCard), EAN/UPC/Code128/Code39 barcodes, QR scanner (`qrcode`, `rxing` / `rqrr`).
 * `engine-calc`: Schema-driven math, unit, date/time, timezone, and business/finance calculators (`chrono`, `chrono-tz`).
 
@@ -77,7 +77,7 @@ Improving on MIME/extension-only drop zones, `rustyKit` classifies dropped files
    * *Mitigation:* Decide early between bundling a static LGPL-configured `ffmpeg` sidecar binary vs. `ffmpeg-next`, and keep it isolated inside `engine-media`.
 4. **Native Screen / Audio / Webcam Capture Differences:**
    * *Risk:* Desktop capture APIs differ completely on macOS (`ScreenCaptureKit`, `AVFoundation` + TCC permissions) vs. Windows (`Windows.Graphics.Capture`, `WASAPI`).
-   * *Mitigation:* Scope recording tools cleanly (or use WebView `MediaRecorder` where viable in Tauri, or native Rust capture crates behind a trait).
+   * *Mitigation:* Hardware capture tools (`webcam-photo`, `screen-recorder`, `voice-recorder`, `webcam-recorder`) were removed for `v0.1.0` to avoid WebView permission issues; planned for `v0.2.0` behind a native cross-platform Rust capture trait.
 5. **AI Background Removal:**
    * *Risk:* Threshold/chroma removal is trivial math, but general subject cutout requires ML segmentation (e.g., U2-Net/RMBG via ONNX Runtime `ort`) plus ~40–170 MB weights.
    * *Mitigation:* Ship fast chroma/white-background removal built-in; offer ONNX AI background removal as an optional downloadable model pack so the base app stays tiny.

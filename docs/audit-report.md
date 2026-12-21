@@ -30,7 +30,7 @@ All **547 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 | `Pdf` | 72 | Native Rust (`lopdf`) + optional local CLI (`qpdf`, `pdftoppm`/`mutool`/`gs`/`sips`, `soffice`) |
 | `Text` | 51 | Native Rust (`pulldown-cmark`, `regex`, `unicode-normalization`) |
 | `Data` | 48 | Native Rust (`serde_json`, `serde_yaml`, `quick-xml`, `csv`, `sqlformat`) |
-| `Media` | 35 | Native Rust WAV DSP/Synth (`hound`) + local `ffmpeg`/`ffprobe` |
+| `Media` | 35 | Native Rust WAV DSP/Synth (`hound`) + pure-Rust `symphonia` decode (MP3/M4A/FLAC/OGG/WAV) + local `ffmpeg`/`ffprobe` (video & compressed output) |
 | `Crypto` | 17 | Native Rust (`aes-gcm`, `pbkdf2`, `ed25519-dalek`, `p256`, `rsa`, `ssh-key`, `totp-rs`) |
 | `Archive` | 8 | Native Rust (`zip`, `walkdir`, `sha2`, `rayon`) |
 | `Barcodes` | 7 | Native Rust (`qrcode`, `barcoders`, `rqrr`) |
@@ -40,12 +40,12 @@ All **547 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 
 ### Known Functional Caveats & Remaining Gaps
 
-1. **External Local CLI Dependencies (optional for native tools, required for specific modes):**
+1. **External Local CLI Dependencies (optional for native tools, required for 26 specific modes):**
    - `pdf-protect`, `pdf-unlock`, `pdf-change-password`, `pdf-restrict` require `qpdf`.
-   - Multi-page `pdf-to-images`, `pdf-to-png`, `pdf-to-jpg`, `pdf-to-webp`, `pdf-flatten`, `pdf-redact` (rasterized) require `pdftoppm` (Poppler), `mutool` (MuPDF), or `gs` (Ghostscript). macOS `sips` supports single-page PDFs only.
-   - `docx-to-pdf` and `pptx-to-pdf` require LibreOffice (`soffice`).
-   - Video tools and non-WAV audio conversion require `ffmpeg` (and optionally `ffprobe`).
-   - *Windows compatibility fix applied:* `find_binary` in `engine-media` and `engine-pdf` now checks `.exe` extensions on Windows.
+   - Multi-page `pdf-to-images`, `pdf-to-png`, `pdf-to-jpg`, `pdf-to-webp`, `pdf-screenshot`, `pdf-presentation`, `pdf-flatten`, `pdf-redact` (rasterized) require `pdftoppm` (Poppler), `mutool` (MuPDF), or `gs` (Ghostscript). macOS `sips` supports single-page PDFs only; `pdf-viewer` runs without it (skips thumbnails).
+   - `docx-to-pdf` and `pptx-to-pdf` use rustyKit's upgraded native pure-Rust Office renderer (`crates/engine-pdf/src/office.rs`: headings, bold/italic, bullets, tables, page breaks, and embedded images) when LibreOffice (`soffice`) is absent; install `soffice` for pixel-exact Word/PowerPoint fidelity.
+   - All **14 audio DSP tools** + `audio-converter` → WAV now decode **MP3/M4A/AAC/ALAC/FLAC/OGG/Vorbis/WAV** natively in pure Rust via **`symphonia`** (zero `ffmpeg` required). The **14 video tools** and compressed audio encoding (MP3/M4A/OGG/FLAC) require `ffmpeg` (and optionally `ffprobe`).
+   - *Unified sidecar discovery (`rustykit_core::runtime`):* checks `RUSTYKIT_BIN_DIR`, bundled app sidecars (`Contents/Resources/bin`, adjacent to exe), managed user bin directory, and system `PATH`/package manager paths. Exposed in-app via **Optional Packs** (`RuntimeDepsModal` + `get_runtime_status` / `import_runtime_binary` / `open_managed_bin_dir`) and inline missing-dependency banners in `ToolWorkspace`. Release bundling supported via `scripts/fetch-sidecars.sh` + `src-tauri/tauri.sidecars.conf.json`.
 2. **Resolved Stubs & Upgraded Tool Studios (2026-12-20):**
    - `engine-dev` `css_design_generator` — **Fixed:** all 12 CSS design modes now accept typed parameters (colors, sliders, shapes, angles, opacity, saturation, pairings) instead of static snippets/placeholder comments, paired with live `CssDesignStudio` previews.
    - `engine-dev` `svg_utility` — **Fixed:** `svg-inspector` reports real `viewBox`, dimensions, path/shape/group/gradient counts, comments, metadata presence, and unique hex colors; `svg-optimizer`/`svg-tools` strip XML declarations, DOCTYPE, comments, metadata/title/desc, empty groups, and redundant whitespace with byte-savings metrics.

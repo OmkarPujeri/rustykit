@@ -45,7 +45,7 @@ Drop any file or paste any snippet into the **Universal Drop Zone**—rustyKit d
 | **Deep Links & Keyboard Flow** | `#/tool/pdf-merge`-style routes survive reloads and back/forward; `⌘/Ctrl+Enter` runs the current tool and `⌘K` opens search. |
 | **Reliable PDF Suite** | 72 native PDF tools including 3-level image-aware compression (`Recommended`, `Extreme`, `Lossless`) with integrity verification, flexible splitting (`Every page`, `Fixed chunks`, `Custom ranges`), merging, rotating, watermarking, and inspection. |
 | **Multi-Step Pipelines** | Chain tools sequentially (e.g., *Strip EXIF → Resize → Compress → Merge to PDF*) with automatic file/text handoff between steps. |
-| **12 Native Engines** | Images (110), Developer (109), Calculators (82), PDF (72), Text & Markdown (51), Data/CSV/JSON/SQL (48), Audio & Video (35), Crypto & Security (17), Archives & Files (8), Barcodes & QR (7), Detection (3), CAD/DXF (2), plus 3 sandboxed Web Playgrounds. |
+| **12 Native Engines** | Images (110), Developer (109), Calculators (82), PDF (72), Text & Markdown (51), Data/CSV/JSON/SQL (48), Audio & Video (35, with pure-Rust `symphonia` MP3/M4A/FLAC/OGG decoding), Crypto & Security (17), Archives & Files (8), Barcodes & QR (7), Detection (3), CAD/DXF (2), plus 3 sandboxed Web Playgrounds. |
 | **Native OS Integration** | Drag-and-drop from Finder/Explorer, native **Save As…** / **Save All to Folder…** dialogs, **Show in folder**, and Obsidian Dark & Light themes. |
 
 ---
@@ -139,14 +139,16 @@ npx @tauri-apps/cli build
 
 ### Optional Local CLI Sidecars
 
-Core engines run purely in Rust with zero external dependencies. Install these optional local binaries to enable extended video/audio transcoding and PDF encryption/rasterization:
+Core engines run purely in Rust with zero external dependencies — including **MP3/M4A/AAC/ALAC/FLAC/OGG/Vorbis/WAV decoding** via `symphonia` and a **native DOCX/PPTX → PDF renderer** (headings, bold/italic, bullets, tables, and embedded images). Open **Optional Packs** (click **Rust native** in the sidebar footer) to inspect status, copy install commands, or import portable binaries into rustyKit's managed bin directory.
+
+For release packaging with bundled sidecars, run `scripts/fetch-sidecars.sh` and build with `npx @tauri-apps/cli build --config src-tauri/tauri.sidecars.conf.json`.
 
 | Binary | Enables | macOS | Windows |
 | --- | --- | --- | --- |
-| `ffmpeg` / `ffprobe` | Video compression, trimming, GIF export, non-WAV audio | `brew install ffmpeg` | `winget install Gyan.FFmpeg` |
-| `qpdf` | AES-256 PDF password protect, unlock & restrict | `brew install qpdf` | `winget install QPDF.QPDF` |
-| `pdftoppm` (Poppler) | Multi-page PDF → PNG/JPG/WebP, flatten & raster redact | `brew install poppler` | `choco install poppler` |
-| `soffice` (LibreOffice) | `docx-to-pdf` & `pptx-to-pdf` conversion | `brew install --cask libreoffice` | `winget install TheDocumentFoundation.LibreOffice` |
+| `ffmpeg` / `ffprobe` | Video compression/trim/GIF (14 tools) & compressed audio output (MP3/M4A/OGG/FLAC) | `brew install ffmpeg` | `winget install Gyan.FFmpeg` |
+| `qpdf` | AES-256 PDF password protect, unlock & restrict (4 tools) | `brew install qpdf` | `winget install QPDF.QPDF` |
+| `pdftoppm` (Poppler) | Multi-page PDF → PNG/JPG/WebP, flatten & raster redact (8 tools + thumbnails) | `brew install poppler` | `choco install poppler` |
+| `soffice` (LibreOffice) | Pixel-exact layout fidelity for `docx-to-pdf` & `pptx-to-pdf` *(native renderer works offline without it)* | `brew install --cask libreoffice` | `winget install TheDocumentFoundation.LibreOffice` |
 
 ---
 
