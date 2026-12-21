@@ -13,3 +13,4 @@ hound = "3.5"
 rand = "0.8"
 base64 = "0.22"
 tempfile = { workspace = true }
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "alac", "flac", "ogg", "vorbis", "wav", "pcm", "isomp4"] }

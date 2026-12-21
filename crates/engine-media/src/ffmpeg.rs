@@ -31,25 +31,7 @@ pub struct ExtractedFrame {
 }
 
 fn find_binary(name: &str) -> Option<PathBuf> {
-    let bin_name = if cfg!(windows) && !name.ends_with(".exe") {
-        format!("{name}.exe")
-    } else {
-        name.to_string()
-    };
-    let mut candidates = Vec::new();
-    if let Some(path_var) = std::env::var_os("PATH") {
-        for dir in std::env::split_paths(&path_var) {
-            candidates.push(dir.join(&bin_name));
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        candidates.push(PathBuf::from(&home).join(".local/bin").join(&bin_name));
-    }
-    candidates.push(PathBuf::from("/opt/homebrew/bin").join(&bin_name));
-    candidates.push(PathBuf::from("/usr/local/bin").join(&bin_name));
-    candidates.push(PathBuf::from("/usr/bin").join(&bin_name));
-
-    candidates.into_iter().find(|p| p.is_file())
+    rustykit_core::find_binary(name)
 }
 
 pub fn discover_ffmpeg() -> Option<PathBuf> {
@@ -63,7 +45,7 @@ pub fn discover_ffprobe() -> Option<PathBuf> {
 pub fn require_ffmpeg() -> KitResult<PathBuf> {
     discover_ffmpeg().ok_or_else(|| {
         KitError::ExternalToolMissing(
-            "ffmpeg is required for this audio/video operation; install via `brew install ffmpeg` or place binary at ~/.local/bin/ffmpeg".to_string(),
+            "ffmpeg is required for video processing and compressed audio encoding; install it via Optional Packs, `brew install ffmpeg` (macOS), or `winget install Gyan.FFmpeg` (Windows)".to_string(),
         )
     })
 }

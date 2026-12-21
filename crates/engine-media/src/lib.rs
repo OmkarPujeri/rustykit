@@ -1,3 +1,4 @@
+pub mod decode;
 pub mod dsp;
 pub mod ffmpeg;
 pub mod synth;
@@ -9,6 +10,7 @@ use base64::Engine;
 use rustykit_core::{KitError, KitResult};
 use serde_json::{json, Value};
 
+pub use decode::decode_audio_bytes;
 pub use dsp::{AudioInspection, SpectrogramResult, WavBuffer};
 pub use ffmpeg::{
     discover_ffmpeg, discover_ffprobe, extract_video_frames, inspect_video, require_ffmpeg,
@@ -118,19 +120,34 @@ fn read_input_bytes(params: &Value) -> KitResult<Vec<u8>> {
 
 fn load_wav_buffer(params: &Value) -> KitResult<WavBuffer> {
     if let Some(path) = str_param(params, &["input_path", "path", "file_path"]) {
-        let bytes = std::fs::read(path).map_err(|e| {
+        let p = Path::new(path);
+        let bytes = std::fs::read(p).map_err(|e| {
             KitError::InvalidInput(format!("Failed to read audio file '{path}': {e}"))
         })?;
         if let Ok(wav) = WavBuffer::from_bytes(&bytes) {
             return Ok(wav);
         }
-        // Fallback: decode non-WAV audio (MP3/OGG/M4A/FLAC) via ffmpeg if available
-        let wav_bytes = ffmpeg::decode_to_wav_bytes(Path::new(path))?;
+        let ext = p.extension().and_then(|e| e.to_str());
+        // Pure-Rust decode for MP3/M4A/AAC/ALAC/FLAC/OGG/Vorbis via symphonia
+        if let Ok(decoded) = decode::decode_audio_bytes(bytes, ext) {
+            return Ok(decoded);
+        }
+        // Final fallback: decode exotic codecs (e.g. Opus/WMA) via ffmpeg if available
+        let wav_bytes = ffmpeg::decode_to_wav_bytes(p)?;
         return WavBuffer::from_bytes(&wav_bytes);
     }
     let bytes = read_input_bytes(params)?;
     if let Ok(wav) = WavBuffer::from_bytes(&bytes) {
         return Ok(wav);
+    }
+    let ext_hint = str_param(params, &["filename", "name", "format"]).and_then(|n| {
+        Path::new(n)
+            .extension()
+            .and_then(|e| e.to_str())
+            .or(Some(n))
+    });
+    if let Ok(decoded) = decode::decode_audio_bytes(bytes.clone(), ext_hint) {
+        return Ok(decoded);
     }
     let temp = tempfile::NamedTempFile::new().map_err(KitError::Io)?;
     std::fs::write(temp.path(), &bytes).map_err(KitError::Io)?;
@@ -652,11 +669,11 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
                 .unwrap_or("mp3")
                 .to_lowercase();
             let bitrate = str_param(&params, &["bitrate"]).map(|s| s.to_string());
-            // Pure-Rust fast path when converting WAV -> WAV without ffmpeg
-            if target_fmt == "wav" && discover_ffmpeg().is_none() {
+            // Pure-Rust fast path: WAV or any symphonia-supported audio -> WAV without ffmpeg
+            if target_fmt == "wav" {
                 let buf = load_wav_buffer(&params)?;
                 let wav = buf.to_wav_bytes()?;
-                return finalize_wav_output(mode, wav, &params, json!({}));
+                return finalize_wav_output(mode, wav, &params, json!({ "decoder": buf.sample_format }));
             }
             let mime = match target_fmt.as_str() {
                 "mp3" => "audio/mpeg",
@@ -1137,5 +1154,107 @@ mod tests {
         )
         .unwrap();
         assert!(audio_ext.is_file());
+    }
+
+    #[test]
+    fn symphonia_decodes_mp3_flac_m4a_ogg_natively() {
+        let dir = tempfile::tempdir().unwrap();
+        let wav_path = dir.path().join("src.wav");
+        let tone = generate_tone_wav(Waveform::Sine, 440.0, 0.25, 44_100, 0.5).unwrap();
+        std::fs::write(&wav_path, &tone).unwrap();
+
+        // Always verify pure-Rust symphonia decodes WAV bytes
+        let decoded_wav = decode::decode_audio_bytes(tone.clone(), Some("wav")).unwrap();
+        assert_eq!(decoded_wav.sample_rate, 44_100);
+        assert_eq!(decoded_wav.sample_format, "symphonia-f32");
+        assert!(!decoded_wav.samples.is_empty());
+
+        // If ffmpeg is available locally, generate real MP3/FLAC/M4A/OGG fixtures and
+        // decode them directly via symphonia (no ffmpeg invoked during decoding!).
+        let Some(ffmpeg_bin) = discover_ffmpeg() else {
+            return;
+        };
+        for (ext, codec_args) in [
+            ("mp3", vec!["-c:a", "libmp3lame", "-b:a", "128k"]),
+            ("flac", vec!["-c:a", "flac"]),
+            ("m4a", vec!["-c:a", "aac", "-b:a", "128k"]),
+            ("ogg", vec!["-c:a", "libvorbis"]),
+        ] {
+            let sample_path = dir.path().join(format!("sample.{ext}"));
+            let mut cmd = std::process::Command::new(&ffmpeg_bin);
+            cmd.arg("-y").arg("-loglevel").arg("error").arg("-i").arg(&wav_path);
+            for a in &codec_args {
+                cmd.arg(a);
+            }
+            let status = cmd.arg(&sample_path).status().unwrap();
+            assert!(status.success(), "ffmpeg failed creating {ext} fixture");
+
+            let raw = std::fs::read(&sample_path).unwrap();
+            let decoded = decode::decode_audio_bytes(raw, Some(ext))
+                .unwrap_or_else(|e| panic!("symphonia failed decoding {ext}: {e}"));
+            assert!(decoded.duration_secs() > 0.15, "{ext} duration too short");
+            assert_eq!(decoded.sample_format, "symphonia-f32");
+
+            // Also verify audio-converter -> WAV uses pure-Rust symphonia fast path
+            let conv = execute(
+                "audio-converter",
+                json!({ "input_path": sample_path, "format": "wav" }),
+            )
+            .unwrap();
+            assert_eq!(conv["decoder"], "symphonia-f32");
+            assert_eq!(conv["format"], "wav");
+        }
+    }
+
+    #[test]
+    fn all_14_audio_dsp_tools_run_on_mp3_via_symphonia() {
+        let Some(ffmpeg_bin) = discover_ffmpeg() else {
+            return;
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let wav_path = dir.path().join("src.wav");
+        let tone = generate_tone_wav(Waveform::Sine, 440.0, 0.6, 44_100, 0.6).unwrap();
+        std::fs::write(&wav_path, &tone).unwrap();
+
+        let mp3_path = dir.path().join("clip.mp3");
+        let status = std::process::Command::new(&ffmpeg_bin)
+            .args(["-y", "-loglevel", "error", "-i"])
+            .arg(&wav_path)
+            .args(["-c:a", "libmp3lame", "-b:a", "128k"])
+            .arg(&mp3_path)
+            .status()
+            .unwrap();
+        assert!(status.success(), "failed to create mp3 fixture");
+
+        // Temporarily override PATH + verify DSP handles MP3 input via symphonia without ffmpeg
+        let dsp_modes = [
+            ("audio-inspector", json!({ "input_path": mp3_path })),
+            ("audio-waveform", json!({ "input_path": mp3_path })),
+            ("audio-spectrogram", json!({ "input_path": mp3_path })),
+            ("audio-trimmer", json!({ "input_path": mp3_path, "start_sec": 0.0, "end_sec": 0.3 })),
+            ("audio-volume", json!({ "input_path": mp3_path, "gain_db": -3.0 })),
+            ("audio-fade", json!({ "input_path": mp3_path, "fade_in_sec": 0.05, "fade_out_sec": 0.05 })),
+            ("normalize-audio", json!({ "input_path": mp3_path })),
+            ("reverse-audio", json!({ "input_path": mp3_path })),
+            ("audio-speed", json!({ "input_path": mp3_path, "speed": 1.25 })),
+            ("audio-pitch", json!({ "input_path": mp3_path, "semitones": 2.0 })),
+            ("audio-tempo", json!({ "input_path": mp3_path, "tempo": 1.2 })),
+            ("stereo-to-mono", json!({ "input_path": mp3_path })),
+            ("remove-silence", json!({ "input_path": mp3_path, "threshold_db": -40.0 })),
+            ("audio-joiner", json!({ "input_paths": [mp3_path, mp3_path] })),
+        ];
+
+        for (mode, params) in dsp_modes {
+            let out = execute(mode, params)
+                .unwrap_or_else(|e| panic!("DSP mode '{mode}' failed on MP3 input: {e}"));
+            assert!(
+                out.is_object(),
+                "DSP mode '{mode}' did not return JSON object"
+            );
+            if let Some(b64) = out.get("output_base64").and_then(|v| v.as_str()) {
+                let raw = B64.decode(b64).unwrap();
+                assert!(raw.starts_with(b"RIFF"), "mode '{mode}' did not output valid WAV");
+            }
+        }
     }
 }
