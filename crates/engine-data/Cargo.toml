@@ -9,7 +9,7 @@ license.workspace = true
 rustykit-core = { path = "../rustykit-core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-serde_yaml = "0.9"
+serde_yaml_ng = "0.10"
 quick-xml = "0.37"
 csv = "1.3"
 sqlformat = "0.3"

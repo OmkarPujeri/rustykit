@@ -1130,14 +1130,14 @@ fn yaml_json(params: &Value) -> KitResult<Value> {
     if to_yaml {
         let val: Value = serde_json::from_str(input)
             .map_err(|e| KitError::ParseError(format!("Invalid JSON input: {e}")))?;
-        let yaml = serde_yaml::to_string(&val)
+        let yaml = serde_yaml_ng::to_string(&val)
             .map_err(|e| KitError::ExecutionFailed(format!("YAML serialization failed: {e}")))?;
         Ok(json!({
             "direction": "json-to-yaml",
             "output": yaml,
         }))
     } else {
-        let val: Value = serde_yaml::from_str(input)
+        let val: Value = serde_yaml_ng::from_str(input)
             .map_err(|e| KitError::ParseError(format!("Invalid YAML input: {e}")))?;
         let indent = get_usize(params, &["indent", "spaces"], 2);
         let output = format_with_indent(&val, indent)?;

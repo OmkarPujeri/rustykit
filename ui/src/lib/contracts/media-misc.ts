@@ -135,8 +135,8 @@ export const MEDIA_MISC_CONTRACTS: Record<string, ToolContract> = {
   "audio-joiner": multiFileContract(AUDIO_FILTER, "Join audio", [], { resultKind: "audio", outputExt: "wav", minFiles: 2 }),
   "audio-converter": audio("Convert audio", [
     sel("format", "Target format", ["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus"], { defaultValue: "mp3" }),
-    txt("bitrate", "Bitrate", { placeholder: "192k" }),
-  ], { outputExt: "mp3", note: FFMPEG }),
+    txt("bitrate", "Bitrate", { placeholder: "192k", showIf: (v) => v.format !== "wav" && v.format !== "flac" }),
+  ], { outputExt: "mp3", note: "WAV output runs offline without ffmpeg (including MP3, M4A, FLAC, and OGG input). Other formats require ffmpeg." }),
   "video-inspector": video("Inspect video", [chk("include_preview", "Include preview frame", true)], { resultKind: "keyvalue", note: FFMPEG }),
   "video-compress": video("Compress video", [
     rng("crf", "Quality", 10, 51, { defaultValue: 28, helper: "Lower is better quality; higher is smaller." }),

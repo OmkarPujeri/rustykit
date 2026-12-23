@@ -354,9 +354,10 @@ pub fn rasterize_pdf_pages(
     Ok(rendered)
 }
 
-/// Converts DOCX/PPTX to PDF. Uses LibreOffice (`soffice`) when available for pixel-exact
-/// layout fidelity, otherwise uses rustyKit's native pure-Rust Office XML renderer
-/// (headings, bold/italic, bullet lists, tables, page breaks, and embedded images).
+/// Converts DOCX/PPTX/XLSX to PDF. Uses LibreOffice (`soffice`) when available for pixel-exact
+/// layout fidelity, otherwise uses pure-Rust `office2pdf` (Typst layout engine with tables,
+/// shapes, headers/footers, slide masters, gradients, and embedded fonts), and finally falls back
+/// to rustyKit's lightweight native Office XML renderer for edge-case files.
 /// Returns `(pdf_bytes, converter_used)`.
 pub fn office_to_pdf(input_path: &Path) -> KitResult<(Vec<u8>, &'static str)> {
     if !input_path.is_file() {
@@ -391,6 +392,12 @@ pub fn office_to_pdf(input_path: &Path) -> KitResult<(Vec<u8>, &'static str)> {
 
         let bytes = std::fs::read(pdf_file).map_err(KitError::Io)?;
         return Ok((bytes, "libreoffice"));
+    }
+
+    if let Ok(result) = office2pdf::convert(input_path) {
+        if result.pdf.starts_with(b"%PDF-") {
+            return Ok((result.pdf, "office2pdf"));
+        }
     }
 
     let bytes = crate::office::office_to_pdf_native(input_path)?;

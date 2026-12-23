@@ -229,7 +229,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn registry_loads_all_551_tools() {
+    fn registry_loads_all_547_tools() {
         let reg = ToolRegistry::global();
         assert_eq!(reg.len(), 547);
         assert!(reg.get("pdf-merge").is_some());

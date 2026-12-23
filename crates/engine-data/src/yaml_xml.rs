@@ -20,12 +20,12 @@ pub fn handle(mode: &str, params: &Value) -> KitResult<Value> {
 
 fn yaml_formatter(params: &Value) -> KitResult<Value> {
     let input = get_str(params, &["input", "yaml", "data", "text"])?;
-    let docs: Vec<serde_yaml::Value> = input
+    let docs: Vec<serde_yaml_ng::Value> = input
         .split("\n---")
         .filter(|part| !part.trim().is_empty())
         .map(|part| {
             let cleaned = part.strip_prefix("---").unwrap_or(part);
-            serde_yaml::from_str::<serde_yaml::Value>(cleaned)
+            serde_yaml_ng::from_str::<serde_yaml_ng::Value>(cleaned)
         })
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| KitError::ParseError(format!("Invalid YAML: {e}")))?;
@@ -36,7 +36,7 @@ fn yaml_formatter(params: &Value) -> KitResult<Value> {
 
     let mut formatted_docs = Vec::with_capacity(docs.len());
     for doc in &docs {
-        let s = serde_yaml::to_string(doc)
+        let s = serde_yaml_ng::to_string(doc)
             .map_err(|e| KitError::ExecutionFailed(format!("Failed to format YAML: {e}")))?;
         formatted_docs.push(s.trim_end().to_string());
     }

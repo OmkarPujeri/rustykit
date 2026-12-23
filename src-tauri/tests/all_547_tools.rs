@@ -624,7 +624,7 @@ fn verify_output(tool: &ToolDefinition, value: &Value) -> Result<(), String> {
 }
 
 #[test]
-fn execute_all_551_catalog_tools_end_to_end() {
+fn execute_all_547_catalog_tools_end_to_end() {
     let fx = Fixtures::create();
     let reg = ToolRegistry::global();
     let all = reg.all();

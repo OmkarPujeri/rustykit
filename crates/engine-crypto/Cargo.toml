@@ -18,10 +18,11 @@ md-5 = "0.10"
 totp-rs = { version = "5.6", features = ["otpauth"] }
 ed25519-dalek = { version = "2.1", features = ["rand_core", "pkcs8", "pem"] }
 p256 = { version = "0.13", features = ["pkcs8", "pem"] }
-rsa = { version = "0.9", features = ["pem"] }
+rsa = { version = "0.10", features = ["encoding", "getrandom"] }
 pkcs8 = { version = "0.10", features = ["pem"] }
-ssh-key = { version = "0.6", features = ["ed25519", "rsa", "rand_core", "encryption"] }
+ssh-key = { version = "0.7", features = ["ed25519", "rsa", "rand_core", "encryption", "getrandom"] }
 rand = "0.8"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 hex = "0.4"
 base64 = "0.22"
 uuid = { version = "1.11", features = ["v4", "v7"] }

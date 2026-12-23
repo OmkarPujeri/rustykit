@@ -2,11 +2,15 @@ use ed25519_dalek::SigningKey;
 use p256::SecretKey as P256SecretKey;
 use pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding};
 use rand::rngs::OsRng;
+use getrandom::SysRng;
 use rsa::pkcs1::{EncodeRsaPrivateKey, EncodeRsaPublicKey};
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey as RsaPrivateKey;
 use rustykit_core::{KitError, KitResult};
 use serde_json::{json, Value};
-use ssh_key::{private::RsaKeypair, Algorithm as SshAlgorithm, HashAlg, LineEnding as SshLineEnding, PrivateKey as SshPrivateKey};
+use ssh_key::{
+    private::RsaKeypair, rand_core::UnwrapErr, Algorithm as SshAlgorithm, HashAlg,
+    LineEnding as SshLineEnding, PrivateKey as SshPrivateKey,
+};
 
 use crate::util::{opt_str, opt_usize};
 
@@ -67,7 +71,7 @@ pub fn ssh_key_generator(params: &Value) -> KitResult<Value> {
     let passphrase = opt_str(params, &["passphrase", "password"]).filter(|s| !s.is_empty());
 
     let mut ssh_priv = match algo.as_str() {
-        "ed25519" => SshPrivateKey::random(&mut OsRng, SshAlgorithm::Ed25519)
+        "ed25519" => SshPrivateKey::random(&mut UnwrapErr(SysRng), SshAlgorithm::Ed25519)
             .map_err(|e| KitError::CryptoError(format!("SSH Ed25519 keygen failed: {e}")))?,
         "rsa" => {
             let bits = opt_usize(params, &["bits", "key_size"], 2048);
@@ -76,7 +80,7 @@ pub fn ssh_key_generator(params: &Value) -> KitResult<Value> {
                     "SSH RSA key size must be 2048, 3072, or 4096 bits".into(),
                 ));
             }
-            let rsa_priv = RsaPrivateKey::new(&mut OsRng, bits)
+            let rsa_priv = RsaPrivateKey::new(&mut SysRng, bits)
                 .map_err(|e| KitError::CryptoError(format!("RSA keygen failed: {e}")))?;
             let rsa_kp = RsaKeypair::try_from(rsa_priv)
                 .map_err(|e| KitError::CryptoError(format!("SSH RSA conversion failed: {e}")))?;
@@ -93,7 +97,7 @@ pub fn ssh_key_generator(params: &Value) -> KitResult<Value> {
 
     let ssh_priv = if let Some(pass) = passphrase {
         ssh_priv
-            .encrypt(&mut OsRng, pass)
+            .encrypt(&mut SysRng, pass)
             .map_err(|e| KitError::CryptoError(format!("Failed to encrypt SSH key: {e}")))?
     } else {
         ssh_priv
@@ -130,12 +134,13 @@ pub fn rsa_key_generator(params: &Value) -> KitResult<Value> {
         .unwrap_or("pkcs8")
         .to_ascii_lowercase();
 
-    let priv_key = RsaPrivateKey::new(&mut OsRng, bits)
+    let priv_key = RsaPrivateKey::new(&mut SysRng, bits)
         .map_err(|e| KitError::CryptoError(format!("RSA key generation failed: {e}")))?;
     let pub_key = priv_key.to_public_key();
 
     let (private_pem, public_pem, format_label) = match format.as_str() {
         "pkcs8" => {
+            use rsa::pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding};
             let priv_p = priv_key
                 .to_pkcs8_pem(LineEnding::LF)
                 .map_err(|e| KitError::CryptoError(format!("PKCS#8 PEM encoding failed: {e}")))?;
@@ -145,6 +150,7 @@ pub fn rsa_key_generator(params: &Value) -> KitResult<Value> {
             (priv_p.to_string(), pub_p, "PEM (PKCS#8 / SPKI)")
         }
         "pkcs1" => {
+            use rsa::pkcs8::LineEnding;
             let priv_p = priv_key
                 .to_pkcs1_pem(LineEnding::LF)
                 .map_err(|e| KitError::CryptoError(format!("PKCS#1 PEM encoding failed: {e}")))?;

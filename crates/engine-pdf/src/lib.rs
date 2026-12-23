@@ -342,10 +342,10 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
                 KitError::InvalidInput(format!("Missing 'input_path' for {mode}"))
             })?;
             let (pdf, converter) = external::office_to_pdf(Path::new(path))?;
-            let note = if converter == "native_office_renderer" {
-                Some("Converted offline with rustyKit's native Office renderer (headings, lists, tables & images). Install LibreOffice for pixel-exact Word/PowerPoint fidelity.")
-            } else {
-                None
+            let note = match converter {
+                "office2pdf" => Some("Converted offline with pure-Rust office2pdf (Typst engine). Install LibreOffice for pixel-exact Word/PowerPoint fidelity on complex layouts."),
+                "native_office_renderer" => Some("Converted offline with rustyKit's fallback Office renderer (headings, lists, tables & images). Install LibreOffice for pixel-exact Word/PowerPoint fidelity."),
+                _ => None,
             };
             finalize_pdf_output(
                 mode,
@@ -1464,5 +1464,54 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn office2pdf_converts_minimal_docx_and_pptx_offline() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let opts = zip::write::SimpleFileOptions::default();
+
+        let docx_path = dir.path().join("sample.docx");
+        {
+            let f = std::fs::File::create(&docx_path).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            zw.start_file("[Content_Types].xml", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#).unwrap();
+            zw.start_file("_rels/.rels", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#).unwrap();
+            zw.start_file("word/_rels/document.xml.rels", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>"#).unwrap();
+            zw.start_file("word/document.xml", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello from office2pdf DOCX</w:t></w:r></w:p></w:body></w:document>"#).unwrap();
+            zw.finish().unwrap();
+        }
+        let docx_res = office2pdf::convert(&docx_path).expect("office2pdf should convert DOCX");
+        assert!(docx_res.pdf.starts_with(b"%PDF-"));
+        let docx_doc = load_doc(&docx_res.pdf).unwrap();
+        assert!(!docx_doc.get_pages().is_empty());
+
+        let pptx_path = dir.path().join("sample.pptx");
+        {
+            let f = std::fs::File::create(&pptx_path).unwrap();
+            let mut zw = zip::ZipWriter::new(f);
+            zw.start_file("[Content_Types].xml", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>"#).unwrap();
+            zw.start_file("_rels/.rels", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#).unwrap();
+            zw.start_file("ppt/presentation.xml", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldSz cx="9144000" cy="6858000"/><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>"#).unwrap();
+            zw.start_file("ppt/_rels/presentation.xml.rels", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>"#).unwrap();
+            zw.start_file("ppt/slides/slide1.xml", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="274638"/><a:ext cx="8229600" cy="1143000"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>Hello from office2pdf PPTX</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#).unwrap();
+            zw.start_file("ppt/slides/_rels/slide1.xml.rels", opts).unwrap();
+            zw.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>"#).unwrap();
+            zw.finish().unwrap();
+        }
+        let pptx_res = office2pdf::convert(&pptx_path).expect("office2pdf should convert PPTX");
+        assert!(pptx_res.pdf.starts_with(b"%PDF-"));
+        let pptx_doc = load_doc(&pptx_res.pdf).unwrap();
+        assert_eq!(pptx_doc.get_pages().len(), 1);
     }
 }

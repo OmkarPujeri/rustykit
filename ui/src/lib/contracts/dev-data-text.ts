@@ -494,7 +494,7 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
   ]), { resultKind: "table" }),
   "csv-missing": textContract("Handle missing values", FMT_DELIM([
     sel("strategy", "Strategy", [["report", "Report only"], ["fill", "Fill empty cells"]], { defaultValue: "report" }),
-    txt("fill_value", "Fill with", { placeholder: "0" }),
+    txt("fill_value", "Fill with", { placeholder: "0", showIf: (v) => v.strategy === "fill" }),
   ]), { resultKind: "keyvalue" }),
   "csv-split-column": T("Split column", FMT_DELIM([
     txt("column", "Column", { placeholder: "Column name", required: true }),
@@ -507,10 +507,10 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
   ]), { resultKind: "table", outputExt: "csv" }),
   "csv-sort-filter": textContract("Sort and filter", FMT_DELIM([
     txt("sort_column", "Sort by", { placeholder: "Column name" }),
-    sel("direction", "Direction", [["asc", "Ascending"], ["desc", "Descending"]], { defaultValue: "asc" }),
+    sel("direction", "Direction", [["asc", "Ascending"], ["desc", "Descending"]], { defaultValue: "asc", showIf: (v) => Boolean(String(v.sort_column ?? "").trim()) }),
     txt("filter_column", "Filter column", { placeholder: "Optional" }),
-    sel("filter_op", "Operator", [["contains", "Contains"], ["eq", "Equals"], ["gt", "Greater than"], ["lt", "Less than"]], { defaultValue: "contains" }),
-    txt("filter_value", "Filter value", { placeholder: "Optional" }),
+    sel("filter_op", "Operator", [["contains", "Contains"], ["eq", "Equals"], ["ne", "Does not equal"], ["starts_with", "Starts with"], ["ends_with", "Ends with"], ["gt", "Greater than"], ["lt", "Less than"]], { defaultValue: "contains", showIf: (v) => Boolean(String(v.filter_column ?? "").trim()) }),
+    txt("filter_value", "Filter value", { placeholder: "Value to match", required: true, showIf: (v) => Boolean(String(v.filter_column ?? "").trim()) }),
   ]), { resultKind: "table", outputExt: "csv" }),
   "csv-to-sql": T("Convert to SQL", DATA_HEADER_OPTIONS([
     txt("table_name", "Table name", { defaultValue: "records" }),
@@ -522,9 +522,9 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
   "json-viewer": T("View JSON tree", [], { resultKind: "json", outputExt: "json" }),
   "json-schema": T("Generate JSON schema", [], { resultKind: "json", outputExt: "json" }),
   "json-studio": T("Process JSON", [
-    sel("action", "Action", [["format", "Format"], ["minify", "Minify"], ["sort", "Sort keys"], ["flatten", "Flatten"], ["unflatten", "Unflatten"], ["view", "Tree view"]], { defaultValue: "format" }),
-    num("indent", "Indent spaces", { defaultValue: 2, min: 0, max: 8 }),
-    chk("sort_keys", "Sort keys"),
+    sel("action", "Action", [["format", "Format"], ["minify", "Minify"], ["validate", "Validate"], ["sort", "Sort keys"], ["flatten", "Flatten"], ["unflatten", "Unflatten"], ["view", "Tree view"]], { defaultValue: "format" }),
+    num("indent", "Indent spaces", { defaultValue: 2, min: 0, max: 8, showIf: (v) => ["format", "sort", "flatten", "unflatten"].includes(String(v.action)) }),
+    { key: "sort_keys", label: "Sort keys", type: "checkbox", defaultValue: false, showIf: (v) => v.action === "format" },
   ], { resultKind: "json", outputExt: "json" }),
   "json-sort-keys": T("Sort JSON keys", [
     sel("direction", "Direction", [["asc", "Ascending"], ["desc", "Descending"]], { defaultValue: "asc" }),
@@ -755,8 +755,8 @@ export const DEV_DATA_TEXT_CONTRACTS: Record<string, ToolContract> = {
     sel("algorithm", "Algorithm", ["ed25519", "ecdsa"], { defaultValue: "ed25519" }),
   ], { resultKind: "code", outputExt: "pem" }),
   "ssh-key-generator": C("Generate SSH key", [
-    sel("algorithm", "Algorithm", ["ed25519", "rsa", "ecdsa"], { defaultValue: "ed25519" }),
-    num("bits", "RSA bits", { placeholder: "Default", min: 2048, max: 8192 }),
+    sel("algorithm", "Algorithm", ["ed25519", "rsa"], { defaultValue: "ed25519" }),
+    sel("bits", "RSA key size", [["2048", "2048 bit"], ["3072", "3072 bit"], ["4096", "4096 bit"]], { defaultValue: "2048", showIf: (v) => v.algorithm === "rsa" }),
     txt("comment", "Comment", { placeholder: "user@machine" }),
     pw("passphrase", "Passphrase", { placeholder: "Optional" }),
   ], { resultKind: "code", outputExt: "pub" }),

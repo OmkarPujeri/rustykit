@@ -9,7 +9,7 @@
 
 | Check | Status | Notes |
 | --- | --- | --- |
-| `cargo test --package rustykit --test all_551_tools` | **PASS (546/547)** | **546/547** tools executed end-to-end (**72/72 PDF**, **0 external binary missing** thanks to native offline `.docx`/`.pptx` fallback + `poppler`, `qpdf`, `ffmpeg`), plus real output & magic-byte validation. **0 failures**; 1 offline-guarded `http-client` (also live-tested via local `127.0.0.1` mock in `deep_audit`). |
+| `cargo test --package rustykit --test all_547_tools` | **PASS (546/547)** | **546/547** tools executed end-to-end (**72/72 PDF**, **0 external binary missing** thanks to native offline `.docx`/`.pptx` fallback + `poppler`, `qpdf`, `ffmpeg`), plus real output & magic-byte validation. **0 failures**; 1 offline-guarded `http-client` (also live-tested via local `127.0.0.1` mock in `deep_audit`). |
 | `cargo test --package rustykit --test deep_audit` | **PASS (5/5)** | Deep real-world validator suite: scanned noisy multi-page PDFs, AES-256 owner-restricted PDF auto-unlock via `qpdf`, `qpdf --check` (0 warnings) & `pdfinfo`, real `.docx` detection precision & offline PDF conversion, `pdftoppm` 4-page PNGs, 5 business PDFs, malformed PDF error; real EXIF-tagged JPEG detect→strip verification; PNG/WebP/AVIF/JPG/BMP/TIFF dims + filters + `svg-optimizer → svg-to-png`; `ffprobe` validation across MP3/M4A/FLAC/OGG/WAV/MP4/GIF; NIST hashes, AES-256-GCM Unicode + 256 KB round-trip, QR gen→scan, messy CSV, JSON flatten→unflatten, JWT verify, Unicode ZIP, and local `127.0.0.1` `http-client`. |
 | `cargo clippy --workspace --all-targets` | **PASS (0 errors)** | Zero clippy errors across modified crates and workspace targets. |
 | `npm --prefix ui run audit:contracts` | **PASS (547/547)** | 0 engine-default gaps, 0 duplicate mode ownership; regenerates `docs/ui-audit.md`. Added to `.github/workflows/ci.yml`. |
@@ -79,7 +79,7 @@ All **547 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 | **Low-Med** | `engine-crypto` `decrypt_file` checked `iterations >= 10_000` with no upper cap (CPU DoS via crafted header) and defaulted to 100,000 PBKDF2 iterations. | **Fixed** | Added `MAX_ITERATIONS = 10_000_000` validation in `decrypt_file` (with unit test) and raised `DEFAULT_ITERATIONS` to `600_000` (OWASP PBKDF2-HMAC-SHA256 recommendation). |
 | **Low** | `engine-dev` `http-client` accepted arbitrary URL schemes and unbounded response bodies. | **Fixed** | Restricted `http-client` to `http://` and `https://` schemes only (with unit test) and capped response body reads to 10 MiB. |
 | **Low** | `engine-media` used unsanitized `format` parameter directly as a temp-file suffix. | **Fixed** | Sanitized `target_ext` to ASCII alphanumeric characters only (max 10 chars). |
-| **Info** | Dependency advisories: `rsa 0.9` (`RUSTSEC-2023-0071`, Marvin timing attack — low impact, used only for key generation) and `serde_yaml 0.9` (`RUSTSEC-2024-0320`, unmaintained). | **Tracked** | Upgrade `rsa` when `0.10` stabilizes; migrate `serde_yaml` to `serde_yml` or `yaml-rust2` in a future maintenance pass. |
+| **Info** | Dependency advisories: `rsa 0.9` (`RUSTSEC-2023-0071`) and `serde_yaml 0.9` (`RUSTSEC-2024-0320`). | **Fixed** | Upgraded `rsa` to `0.10.0` (with `ssh-key 0.7.1` & `getrandom 0.4` `SysRng`) and migrated `serde_yaml` to `serde_yaml_ng 0.10.0` (`serde_yml` is deprecated). |
 
 ---
 
