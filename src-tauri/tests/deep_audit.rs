@@ -350,7 +350,17 @@ fn deep_audit_media_suite_with_ffprobe() {
     assert!((wav_dur - 1.2).abs() < 0.1, "expected ~1.2s WAV, got {wav_dur}");
 
     // Audio format conversions validated by ffprobe.
+    let ffmpeg_encoders = Command::new("ffmpeg")
+        .args(["-hide_banner", "-encoders"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
     for fmt in ["mp3", "m4a", "flac", "ogg"] {
+        if fmt == "ogg" && !ffmpeg_encoders.contains("libvorbis") {
+            eprintln!("skipping ogg conversion check: ffmpeg build lacks libvorbis");
+            continue;
+        }
         let out = root.join(format!("audio.{fmt}"));
         let res = dispatch_tool(
             "audio-converter",
