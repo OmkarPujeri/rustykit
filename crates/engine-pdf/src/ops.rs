@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Cursor, Read};
+use std::path::Path;
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -38,7 +39,10 @@ pub struct ExtractedImage {
     pub format: String,
     pub mime_type: String,
     pub byte_size: usize,
-    pub base64: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base64: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -491,11 +495,18 @@ fn decode_xobject_image(stream: &Stream) -> Option<(Vec<u8>, u32, u32, &'static 
     Some((png_bytes, width, height, "png", "image/png"))
 }
 
-pub fn extract_embedded_images(bytes: &[u8], limit: usize) -> KitResult<Vec<ExtractedImage>> {
+pub fn extract_embedded_images(
+    bytes: &[u8],
+    limit: usize,
+    output_dir: Option<&Path>,
+) -> KitResult<Vec<ExtractedImage>> {
     let doc = load_doc(bytes)?;
     let pages = doc.get_pages();
     let mut results = Vec::new();
     let mut seen_ids = BTreeSet::new();
+    if let Some(dir) = output_dir {
+        std::fs::create_dir_all(dir)?;
+    }
 
     for (&page_num, &page_id) in &pages {
         if results.len() >= limit {
@@ -532,6 +543,17 @@ pub fn extract_embedded_images(bytes: &[u8], limit: usize) -> KitResult<Vec<Extr
             if let Ok(Object::Stream(stream)) = doc.get_object(id) {
                 if stream.dict.get(b"Subtype").ok() == Some(&Object::Name(b"Image".to_vec())) {
                     if let Some((img_bytes, w, h, fmt, mime)) = decode_xobject_image(stream) {
+                        // Write to disk when an output directory is given so large
+                        // images travel back as paths; base64 stays as the API fallback.
+                        let (path, base64) = match output_dir {
+                            Some(dir) => {
+                                let idx = results.len() + 1;
+                                let out = dir.join(format!("img_{idx:03}.{fmt}"));
+                                std::fs::write(&out, &img_bytes)?;
+                                (Some(out.to_string_lossy().into_owned()), None)
+                            }
+                            None => (None, Some(B64.encode(&img_bytes))),
+                        };
                         results.push(ExtractedImage {
                             page: page_num as usize,
                             name: String::from_utf8_lossy(name_bytes).to_string(),
@@ -540,7 +562,8 @@ pub fn extract_embedded_images(bytes: &[u8], limit: usize) -> KitResult<Vec<Extr
                             format: fmt.to_string(),
                             mime_type: mime.to_string(),
                             byte_size: img_bytes.len(),
-                            base64: B64.encode(&img_bytes),
+                            path,
+                            base64,
                         });
                     }
                 }

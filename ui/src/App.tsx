@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Briefcase,
@@ -24,14 +24,10 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { CommandPalette } from "./components/CommandPalette";
 import { CategoryView } from "./components/CategoryView";
 import { Home } from "./components/Home";
-import { PipelineBuilder, type PipelineSeed } from "./components/PipelineBuilder";
-import { RuntimeDepsModal } from "./components/RuntimeDepsModal";
-import { ToolWorkspace } from "./components/ToolWorkspace";
+import type { PipelineSeed } from "./components/PipelineBuilder";
 import { Button, EmptyState, Kbd } from "./components/ui";
-import { CATALOG, mockDetect } from "./lib/catalog";
 import {
   ALL_CATEGORIES,
   CATEGORY_META,
@@ -56,6 +52,20 @@ import type {
   ToolDefinition,
 } from "./types/rustykit";
 
+// Heavy workbench surfaces stay out of the Home startup bundle.
+const ToolWorkspace = lazy(() =>
+  import("./components/ToolWorkspace").then((m) => ({ default: m.ToolWorkspace }))
+);
+const PipelineBuilder = lazy(() =>
+  import("./components/PipelineBuilder").then((m) => ({ default: m.PipelineBuilder }))
+);
+const RuntimeDepsModal = lazy(() =>
+  import("./components/RuntimeDepsModal").then((m) => ({ default: m.RuntimeDepsModal }))
+);
+const CommandPalette = lazy(() =>
+  import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette }))
+);
+
 const CATEGORY_ICONS: Record<Category, typeof Layers> = {
   Images: ImageIcon,
   Pdf: FileText,
@@ -75,7 +85,7 @@ const RECENT_KEY = "rustykit.recentTools";
 const THEME_KEY = "rustykit.theme";
 
 export function App() {
-  const [tools, setTools] = useState<ToolDefinition[]>(CATALOG);
+  const [tools, setTools] = useState<ToolDefinition[]>([]);
   const [loadingTools, setLoadingTools] = useState(true);
   const [catalogNotice, setCatalogNotice] = useState<string | null>(null);
 
@@ -130,14 +140,26 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  // The real catalog is shared with the Rust workspace, so browser preview
-  // shows the same 547 tools as the desktop app.
+  // Native builds load the catalog once over IPC. The bundled catalog.json is
+  // only parsed in browser preview (dynamic import keeps it out of the Tauri boot path).
   useEffect(() => {
     let mounted = true;
     if (!isTauriRuntime()) {
       setCatalogNotice("Browser preview");
-      setLoadingTools(false);
-      return;
+      import("./lib/catalog")
+        .then(({ CATALOG }) => {
+          if (!mounted) return;
+          setTools(CATALOG);
+          setLoadingTools(false);
+        })
+        .catch((err) => {
+          if (!mounted) return;
+          setCatalogNotice(`Preview catalog failed (${err instanceof Error ? err.message : String(err)})`);
+          setLoadingTools(false);
+        });
+      return () => {
+        mounted = false;
+      };
     }
     listTools()
       .then((list) => {
@@ -147,7 +169,7 @@ export function App() {
       })
       .catch((err) => {
         if (!mounted) return;
-        setCatalogNotice(`Using bundled catalog (${err instanceof Error ? err.message : String(err)})`);
+        setCatalogNotice(`Catalog error (${err instanceof Error ? err.message : String(err)})`);
       })
       .finally(() => {
         if (mounted) setLoadingTools(false);
@@ -176,16 +198,28 @@ export function App() {
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    const audit = auditContracts(tools);
-    const debugWindow = window as unknown as {
-      __rustykitContractAudit?: unknown;
-      __rustykitTools?: string[];
+    let cancelled = false;
+    // Contracts are lazy-loaded with the workspace; import before auditing in dev.
+    import("./lib/contracts")
+      .then(() => {
+        if (cancelled) return;
+        const audit = auditContracts(tools);
+        const debugWindow = window as unknown as {
+          __rustykitContractAudit?: unknown;
+          __rustykitTools?: string[];
+        };
+        debugWindow.__rustykitContractAudit = audit;
+        debugWindow.__rustykitTools = tools.map((t) => t.slug);
+        if (audit.missing.length > 0) {
+          console.warn("rustyKit contract audit", audit);
+        }
+      })
+      .catch(() => {
+        /* ignore contract audit failure */
+      });
+    return () => {
+      cancelled = true;
     };
-    debugWindow.__rustykitContractAudit = audit;
-    debugWindow.__rustykitTools = tools.map((t) => t.slug);
-    if (audit.missing.length > 0) {
-      console.warn("rustyKit contract audit", audit);
-    }
   }, [tools]);
 
   useEffect(() => {
@@ -206,7 +240,7 @@ export function App() {
     try {
       const detection = isTauriRuntime()
         ? await detectPath(paths[0])
-        : mockDetect(fileBasename(paths[0]));
+        : (await import("./lib/catalog")).mockDetect(fileBasename(paths[0]));
       setStaged({ kind: paths.length > 1 ? "files" : "file", paths, detection });
       if (routeRef.current.kind !== "tool") navigate({ kind: "home" });
     } catch (err) {
@@ -223,7 +257,7 @@ export function App() {
     try {
       const detection = isTauriRuntime()
         ? await detectText(name, text)
-        : mockDetect(name, text);
+        : (await import("./lib/catalog")).mockDetect(name, text);
       setStaged({ kind: "text", text, detection });
       if (routeRef.current.kind !== "tool") navigate({ kind: "home" });
     } catch (err) {
@@ -437,7 +471,7 @@ export function App() {
             title="Inspect optional local packs & sidecars"
           >
             <span
-              className="rk-pulse-dot h-2 w-2 rounded-full"
+              className="h-2 w-2 rounded-full"
               style={{
                 background:
                   runtimeStatus &&
@@ -558,16 +592,19 @@ export function App() {
           ) : null}
 
           {route.kind === "tool" && activeTool ? (
-            <ToolWorkspace
-              tool={activeTool}
-              staged={staged}
-              onSendToPipeline={sendToolToPipeline}
-              runtimeStatus={runtimeStatus}
-              onOpenRuntimeDeps={() => {
-                refreshRuntimeStatus();
-                setDepsOpen(true);
-              }}
-            />
+            <Suspense fallback={<div className="p-6 text-[12px]" style={{ color: "var(--text-muted)" }}>Loading workspace…</div>}>
+              <ToolWorkspace
+                key={activeTool.slug}
+                tool={activeTool}
+                staged={staged}
+                onSendToPipeline={sendToolToPipeline}
+                runtimeStatus={runtimeStatus}
+                onOpenRuntimeDeps={() => {
+                  refreshRuntimeStatus();
+                  setDepsOpen(true);
+                }}
+              />
+            </Suspense>
           ) : null}
 
           {route.kind === "tool" && !activeTool ? (
@@ -580,7 +617,9 @@ export function App() {
           ) : null}
 
           {route.kind === "pipeline" ? (
-            <PipelineBuilder tools={tools} seed={pipelineSeed} onClearSeed={() => setPipelineSeed(null)} />
+            <Suspense fallback={<div className="p-6 text-[12px]" style={{ color: "var(--text-muted)" }}>Loading pipeline builder…</div>}>
+              <PipelineBuilder tools={tools} seed={pipelineSeed} onClearSeed={() => setPipelineSeed(null)} />
+            </Suspense>
           ) : null}
         </main>
       </div>
@@ -597,25 +636,33 @@ export function App() {
         </div>
       ) : null}
 
-      <CommandPalette
-        open={paletteOpen}
-        tools={tools}
-        recentSlugs={recentSlugs}
-        onClose={() => setPaletteOpen(false)}
-        onSelectTool={openTool}
-        onNavigateHome={() => navigate({ kind: "home" })}
-        onNavigatePipeline={() => navigate({ kind: "pipeline" })}
-        onNavigateCategory={openCategory}
-      />
+      {paletteOpen ? (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={paletteOpen}
+            tools={tools}
+            recentSlugs={recentSlugs}
+            onClose={() => setPaletteOpen(false)}
+            onSelectTool={openTool}
+            onNavigateHome={() => navigate({ kind: "home" })}
+            onNavigatePipeline={() => navigate({ kind: "pipeline" })}
+            onNavigateCategory={openCategory}
+          />
+        </Suspense>
+      ) : null}
 
-      <RuntimeDepsModal
-        open={depsOpen}
-        status={runtimeStatus}
-        loading={loadingRuntime}
-        onRefresh={refreshRuntimeStatus}
-        onStatusChange={setRuntimeStatus}
-        onClose={() => setDepsOpen(false)}
-      />
+      {depsOpen ? (
+        <Suspense fallback={null}>
+          <RuntimeDepsModal
+            open={depsOpen}
+            status={runtimeStatus}
+            loading={loadingRuntime}
+            onRefresh={refreshRuntimeStatus}
+            onStatusChange={setRuntimeStatus}
+            onClose={() => setDepsOpen(false)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

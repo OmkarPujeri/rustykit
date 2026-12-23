@@ -58,8 +58,8 @@
 
 ---
 
-## Intentionally Unpushed Local Files (Kept for Later Open-Source Release)
-The following open-source template files exist locally on disk but are **intentionally NOT committed or pushed** while the repo remains private:
+## Repository Community & Launch Files
+The following open-source files are committed to `main` so all `README.md` links resolve (while the repo remains private until release installers are verified):
 - `LICENSE`
 - `CONTRIBUTING.md`
 - `CODE_OF_CONDUCT.md`
@@ -67,15 +67,13 @@ The following open-source template files exist locally on disk but are **intenti
 - `.github/ISSUE_TEMPLATE/`
 - `.github/PULL_REQUEST_TEMPLATE.md`
 
-When ready to go open source, review/finalize those files, add a Contributing/License section back to `README.md`, and push them.
-
 ---
 
 ## Planned Next Steps (When Resuming)
-1. **Rebuild & smoke-test the 547-tool `.dmg`:** Real-world PDFs, EXIF JPEGs, `.docx`/`.pptx`, images, audio/video, archives, and data formats are already verified via `deep_audit` and a 17/17 sample run; rebuild `/Applications/rustyKit.app` from `772b3a0`+ when ready for final desktop verification.
+1. **Verify `v0.1.0` draft release installers:** Confirm all 3 CI builds (`aarch64.dmg`, `x64.dmg`, Windows installer) from `.github/workflows/release.yml` while keeping the repo private.
 2. **Per-tool contract polish:** Contracts exist for all 547 modes and are engine-verified at the key level; continue tightening labels, defaults, and result renderers for the most-used PDF/Image/Data/Media tools after real-file UX testing. Regenerate `docs/ui-audit.md` with `npm --prefix ui run audit:contracts` after changes.
-3. **Optional Windows verification:** Run `cargo test --workspace` and `npx @tauri-apps/cli build` on Windows to verify `.exe`/`.msi` packaging and optional CLI sidecars (`qpdf`, `pdftoppm`, `ffmpeg`).
-4. **Open-source launch prep (when ready):** Finalize `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, tag `v0.1.0` to trigger `.github/workflows/release.yml` for automated macOS/Windows installers.
+3. **Windows verification (completed 2026-12-24):** Workspace tests, release build, and optional CLI sidecars verified on Windows.
+4. **Go public & distribute:** Publish the draft release, record SHA-256 checksums, set up Homebrew Cask (`OmkarPujeri/homebrew-tap`) and Scoop/WinGet manifests.
 
 ---
 

@@ -5,7 +5,8 @@ export interface BinaryArtifact {
   filename: string;
   ext: string;
   mimeType: string;
-  base64: string;
+  base64?: string;
+  sourcePath?: string;
   byteSize?: number;
   subtitle?: string;
   diskPath?: string;
@@ -106,6 +107,30 @@ export function sanitizeJsonForDisplay(value: unknown): unknown {
   return value;
 }
 
+function previewFrom(
+  mime: string,
+  base64: unknown,
+  sourcePath: string | undefined
+): string | undefined {
+  if (!mime.startsWith("image/")) return undefined;
+  if (typeof base64 === "string" && base64) {
+    const clean = stripDataUriPrefix(base64);
+    return `data:${mime};base64,${clean}`;
+  }
+  return sourcePath ? assetUrl(sourcePath) : undefined;
+}
+
+function artifactSource(
+  obj: Record<string, unknown>
+): { sourcePath?: string; base64?: string } {
+  const sourcePath =
+    (typeof obj.path === "string" && obj.path) ||
+    (typeof obj.output_path === "string" && obj.output_path) ||
+    undefined;
+  const base64 = typeof obj.base64 === "string" ? obj.base64 : undefined;
+  return { sourcePath, base64 };
+}
+
 export function extractMultiFileArtifacts(
   result: Record<string, unknown>,
   toolSlug: string
@@ -116,7 +141,8 @@ export function extractMultiFileArtifacts(
     result.parts.forEach((raw, idx) => {
       if (!raw || typeof raw !== "object") return;
       const p = raw as Record<string, unknown>;
-      if (typeof p.base64 !== "string") return;
+      const { sourcePath, base64 } = artifactSource(p);
+      if (!base64 && !sourcePath) return;
       const filename =
         typeof p.filename === "string" ? p.filename : `${toolSlug}_part_${idx + 1}.pdf`;
       const ext = extFromFilename(filename, "pdf");
@@ -124,15 +150,23 @@ export function extractMultiFileArtifacts(
         typeof p.page_count === "number"
           ? `${p.page_count} ${p.page_count === 1 ? "page" : "pages"}`
           : undefined;
-      const size = typeof p.byte_size === "number" ? p.byte_size : estimateBase64Bytes(p.base64);
+      const size =
+        typeof p.byte_size === "number"
+          ? p.byte_size
+          : base64
+            ? estimateBase64Bytes(base64)
+            : undefined;
       items.push({
         filename,
         ext,
         mimeType: mimeForExt(ext),
-        base64: p.base64,
+        base64,
+        sourcePath,
         byteSize: size,
-        subtitle: [pages, formatBytes(size)].filter(Boolean).join(" · "),
-        diskPath: typeof p.path === "string" ? p.path : undefined,
+        subtitle: [pages, size !== undefined ? formatBytes(size) : undefined]
+          .filter(Boolean)
+          .join(" · "),
+        diskPath: sourcePath,
       });
     });
   }
@@ -141,11 +175,17 @@ export function extractMultiFileArtifacts(
     result.pages.forEach((raw, idx) => {
       if (!raw || typeof raw !== "object") return;
       const p = raw as Record<string, unknown>;
-      if (typeof p.base64 !== "string") return;
+      const { sourcePath, base64 } = artifactSource(p);
+      if (!base64 && !sourcePath) return;
       const ext = typeof p.format === "string" ? p.format.toLowerCase() : "png";
       const pageNum = typeof p.page === "number" ? p.page : idx + 1;
       const mime = typeof p.mime_type === "string" ? p.mime_type : mimeForExt(ext);
-      const size = typeof p.byte_size === "number" ? p.byte_size : estimateBase64Bytes(p.base64);
+      const size =
+        typeof p.byte_size === "number"
+          ? p.byte_size
+          : base64
+            ? estimateBase64Bytes(base64)
+            : undefined;
       const dims =
         typeof p.width === "number" && typeof p.height === "number"
           ? `${p.width}×${p.height}`
@@ -154,11 +194,14 @@ export function extractMultiFileArtifacts(
         filename: `page_${String(pageNum).padStart(3, "0")}.${ext}`,
         ext,
         mimeType: mime,
-        base64: p.base64,
+        base64,
+        sourcePath,
         byteSize: size,
-        subtitle: [dims, formatBytes(size)].filter(Boolean).join(" · "),
-        diskPath: typeof p.path === "string" ? p.path : undefined,
-        previewSrc: mime.startsWith("image/") ? `data:${mime};base64,${p.base64}` : undefined,
+        subtitle: [dims, size !== undefined ? formatBytes(size) : undefined]
+          .filter(Boolean)
+          .join(" · "),
+        diskPath: sourcePath,
+        previewSrc: previewFrom(mime, base64, sourcePath),
       });
     });
   }
@@ -169,19 +212,26 @@ export function extractMultiFileArtifacts(
     arr.forEach((raw, idx) => {
       if (!raw || typeof raw !== "object") return;
       const p = raw as Record<string, unknown>;
-      if (typeof p.base64 !== "string") return;
+      const { sourcePath, base64 } = artifactSource(p);
+      if (!base64 && !sourcePath) return;
       const ext = typeof p.format === "string" ? p.format.toLowerCase() : "png";
-      const mime = mimeForExt(ext);
-      const size = typeof p.byte_size === "number" ? p.byte_size : estimateBase64Bytes(p.base64);
+      const mime = typeof p.mime_type === "string" ? p.mime_type : mimeForExt(ext);
+      const size =
+        typeof p.byte_size === "number"
+          ? p.byte_size
+          : base64
+            ? estimateBase64Bytes(base64)
+            : undefined;
       items.push({
         filename: `${key.slice(0, -1)}_${String(idx + 1).padStart(3, "0")}.${ext}`,
         ext,
         mimeType: mime,
-        base64: p.base64,
+        base64,
+        sourcePath,
         byteSize: size,
-        subtitle: formatBytes(size),
-        diskPath: typeof p.path === "string" ? p.path : undefined,
-        previewSrc: `data:${mime};base64,${p.base64}`,
+        subtitle: size !== undefined ? formatBytes(size) : undefined,
+        diskPath: sourcePath,
+        previewSrc: previewFrom(mime, base64, sourcePath),
       });
     });
   }
@@ -223,6 +273,36 @@ export function extractSingleBinaryArtifact(
       base64: result.pdf_base64,
       byteSize: size,
       diskPath: typeof result.output_path === "string" ? result.output_path : undefined,
+    };
+  }
+
+  // Path-only binary results (PDF/media engines writing to a temp or user path):
+  // preview + save use convertFileSrc / a Rust copy command instead of base64.
+  if (
+    typeof result.output_path === "string" &&
+    result.output_path.length > 0 &&
+    typeof result.mime_type === "string"
+  ) {
+    const sourcePath = result.output_path;
+    const mime = result.mime_type;
+    const ext =
+      typeof result.format === "string" && result.format
+        ? result.format.toLowerCase()
+        : extFromFilename(sourcePath, "bin");
+    const size =
+      typeof result.byte_size === "number"
+        ? result.byte_size
+        : typeof result.bytes_out === "number"
+          ? result.bytes_out
+          : undefined;
+    return {
+      filename: `${toolSlug}.${ext}`,
+      ext,
+      mimeType: mime,
+      sourcePath,
+      byteSize: size,
+      diskPath: sourcePath,
+      previewSrc: previewFrom(mime, undefined, sourcePath),
     };
   }
 

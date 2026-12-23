@@ -97,6 +97,17 @@ export async function saveBase64FilesToDir(
   return invoke<string[]>("save_base64_files_to_dir", { dir, files });
 }
 
+export async function saveFileFromPath(source: string, dest: string): Promise<number> {
+  return invoke<number>("save_file_from_path", { source, dest });
+}
+
+export async function saveFilesFromPathsToDir(
+  dir: string,
+  files: { filename: string; source: string }[]
+): Promise<string[]> {
+  return invoke<string[]>("save_files_from_paths_to_dir", { dir, files });
+}
+
 export async function revealInFolder(path: string): Promise<void> {
   if (!isTauriRuntime()) return;
   return invoke<void>("reveal_in_folder", { path });

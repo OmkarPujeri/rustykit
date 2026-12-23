@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { join, tempDir } from "@tauri-apps/api/path";
 import {
   ArrowRight,
   Briefcase,
@@ -22,21 +23,117 @@ import { Badge, Banner, Button, Panel, SectionLabel } from "./ui";
 import { ToolFields } from "./ToolFields";
 import { ToolInput } from "./ToolInput";
 import { ToolResult } from "./ToolResult";
-import { COLOR_STUDIO_MODES, ColorStudio } from "./studios/ColorStudio";
-import { CSS_STUDIO_MODES, CssDesignStudio } from "./studios/CssDesignStudio";
-import { DIFF_STUDIO_MODES, DiffStudio } from "./studios/DiffStudio";
-import { JWT_STUDIO_MODES, JwtStudio } from "./studios/JwtStudio";
-import { MARKDOWN_STUDIO_MODES, MarkdownStudio } from "./studios/MarkdownStudio";
-import { REGEX_STUDIO_MODES, RegexStudio } from "./studios/RegexStudio";
+import "../lib/contracts";
 import {
-  BrowserInfoStudio,
-  KeyboardTesterStudio,
-} from "./studios/SystemStudios";
+  COLOR_STUDIO_MODES,
+  CSS_STUDIO_MODES,
+  DIFF_STUDIO_MODES,
+  JWT_STUDIO_MODES,
+  MARKDOWN_STUDIO_MODES,
+  REGEX_STUDIO_MODES,
+} from "./studios/modes";
 import { CATEGORY_META, categoryCssVars } from "../lib/categories";
 import { buildFieldParams, initialFieldValues } from "../lib/buildParams";
 import { executeTool, isTauriRuntime, type RuntimeStatus } from "../lib/tauri";
 import { resolveContract, type FieldValues, type ToolContract } from "../lib/toolContract";
 import type { Category, StagedInput, ToolDefinition } from "../types/rustykit";
+
+// Live studios load only when their tool mode is opened.
+const ColorStudio = lazy(() =>
+  import("./studios/ColorStudio").then((m) => ({ default: m.ColorStudio }))
+);
+const CssDesignStudio = lazy(() =>
+  import("./studios/CssDesignStudio").then((m) => ({ default: m.CssDesignStudio }))
+);
+const DiffStudio = lazy(() =>
+  import("./studios/DiffStudio").then((m) => ({ default: m.DiffStudio }))
+);
+const JwtStudio = lazy(() =>
+  import("./studios/JwtStudio").then((m) => ({ default: m.JwtStudio }))
+);
+const MarkdownStudio = lazy(() =>
+  import("./studios/MarkdownStudio").then((m) => ({ default: m.MarkdownStudio }))
+);
+const RegexStudio = lazy(() =>
+  import("./studios/RegexStudio").then((m) => ({ default: m.RegexStudio }))
+);
+const BrowserInfoStudio = lazy(() =>
+  import("./studios/SystemStudios").then((m) => ({ default: m.BrowserInfoStudio }))
+);
+const KeyboardTesterStudio = lazy(() =>
+  import("./studios/SystemStudios").then((m) => ({ default: m.KeyboardTesterStudio }))
+);
+
+// PDF/media tools otherwise return their binary output inline as base64.
+// In Tauri we hand the engine a $TEMP path (scoped for asset:// previews) so
+// results come back as lightweight paths instead of huge JSON strings.
+const PDF_OUTPUT_DIR_SLUGS = new Set([
+  "pdf-split",
+  "pdf-to-images",
+  "pdf-to-png",
+  "pdf-to-jpg",
+  "pdf-to-webp",
+  "pdf-screenshot",
+  "pdf-presentation",
+  "pdf-images",
+  "pdf-viewer",
+  "pdf-studio",
+]);
+
+const MEDIA_FORMAT_EXT_TOOLS = new Set([
+  "audio-converter",
+  "video-converter",
+  "extract-audio",
+]);
+
+function defaultMediaExt(resultKind: ToolContract["resultKind"]): string {
+  if (resultKind === "audio") return "wav";
+  if (resultKind === "video") return "mp4";
+  if (resultKind === "image") return "gif";
+  return "bin";
+}
+
+async function attachTempOutput(
+  tool: ToolDefinition,
+  contract: ToolContract,
+  fieldValues: FieldValues,
+  params: Record<string, unknown>
+): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const needsPdfFile =
+    tool.engine === "Pdf" && contract.resultKind === "pdf" && !PDF_OUTPUT_DIR_SLUGS.has(tool.slug);
+  const needsPdfDir = tool.engine === "Pdf" && PDF_OUTPUT_DIR_SLUGS.has(tool.slug);
+  const needsMediaDir = tool.engine === "Media" && contract.resultKind === "images";
+  const needsMediaFile =
+    tool.engine === "Media" &&
+    (contract.resultKind === "audio" ||
+      contract.resultKind === "video" ||
+      contract.resultKind === "image" ||
+      (tool.slug === "audio-waveform" && Boolean(fieldValues.export_wav)));
+  if (!needsPdfFile && !needsPdfDir && !needsMediaDir && !needsMediaFile) return;
+
+  const base = await join(await tempDir(), "rustykit-output");
+  const stamp = Date.now();
+  if (needsPdfDir || needsMediaDir) {
+    params.output_dir = await join(base, `${tool.slug}-${stamp}`);
+    return;
+  }
+  let ext = "bin";
+  if (needsPdfFile) {
+    ext = "pdf";
+  } else if (tool.slug === "audio-waveform") {
+    ext = "wav";
+  } else if (MEDIA_FORMAT_EXT_TOOLS.has(tool.slug)) {
+    const fmt = fieldValues.format ?? fieldValues.output_format;
+    ext =
+      typeof fmt === "string" && fmt.trim()
+        ? fmt.trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10)
+        : defaultMediaExt(contract.resultKind);
+  } else {
+    ext = contract.outputExt ?? defaultMediaExt(contract.resultKind);
+  }
+  params.output_path = await join(base, `${tool.slug}-${stamp}.${ext || "bin"}`);
+}
 
 const CATEGORY_ICONS: Record<Category, typeof Layers> = {
   Images: ImageIcon,
@@ -123,6 +220,14 @@ export function ToolWorkspace({
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
+
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const isCssStudio = CSS_STUDIO_MODES.has(tool.mode);
   const isColorStudio = COLOR_STUDIO_MODES.has(tool.mode);
@@ -216,6 +321,7 @@ export function ToolWorkspace({
       }
 
       if (!isTauriRuntime()) {
+        if (!mountedRef.current) return;
         setResult({
           output: `Browser preview: launch the rustyKit desktop app to run ${tool.title}.`,
         });
@@ -223,15 +329,18 @@ export function ToolWorkspace({
         return;
       }
 
+      await attachTempOutput(tool, contract, fieldValues, params);
       const response = await executeTool(tool.slug, params);
+      if (!mountedRef.current) return;
       setResult(response);
       setElapsedMs(Math.round(performance.now() - started));
     } catch (err) {
+      if (!mountedRef.current) return;
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setRunning(false);
+      if (mountedRef.current) setRunning(false);
     }
-  }, [contract, fieldValues, inputPaths, inputText, tool.slug, tool.title]);
+  }, [contract, fieldValues, inputPaths, inputText, tool]);
 
   const runRef = useRef(handleRun);
   runRef.current = handleRun;
@@ -250,29 +359,32 @@ export function ToolWorkspace({
   const isTextTool = contract.input === "text";
 
   const renderLiveStudio = () => {
-    if (isCssStudio) return <CssDesignStudio mode={tool.mode} values={fieldValues} />;
-    if (isColorStudio) {
-      return (
-        <ColorStudio
-          mode={tool.mode}
-          values={fieldValues}
-          onChange={(k, v) => updateField(k, v)}
-        />
-      );
-    }
-    if (isRegexStudio) {
-      return (
-        <RegexStudio
-          text={inputText}
-          values={fieldValues}
-          onPatternPick={(p) => updateField("pattern", p)}
-        />
-      );
-    }
-    if (isDiffStudio) return <DiffStudio text={inputText} values={fieldValues} />;
-    if (isJwtStudio) return <JwtStudio token={inputText} />;
-    if (isMarkdownStudio) return <MarkdownStudio markdown={inputText} />;
-    return null;
+    const studio = (() => {
+      if (isCssStudio) return <CssDesignStudio mode={tool.mode} values={fieldValues} />;
+      if (isColorStudio) {
+        return (
+          <ColorStudio
+            mode={tool.mode}
+            values={fieldValues}
+            onChange={(k, v) => updateField(k, v)}
+          />
+        );
+      }
+      if (isRegexStudio) {
+        return (
+          <RegexStudio
+            text={inputText}
+            values={fieldValues}
+            onPatternPick={(p) => updateField("pattern", p)}
+          />
+        );
+      }
+      if (isDiffStudio) return <DiffStudio text={inputText} values={fieldValues} />;
+      if (isJwtStudio) return <JwtStudio token={inputText} />;
+      if (isMarkdownStudio) return <MarkdownStudio markdown={inputText} />;
+      return null;
+    })();
+    return studio ? <Suspense fallback={null}>{studio}</Suspense> : null;
   };
 
   const CatIcon = CATEGORY_ICONS[tool.primary_category] ?? Layers;
@@ -363,9 +475,13 @@ export function ToolWorkspace({
       ) : null}
 
       {isBrowserInfo ? (
-        <BrowserInfoStudio />
+        <Suspense fallback={null}>
+          <BrowserInfoStudio />
+        </Suspense>
       ) : isKeyboardTester ? (
-        <KeyboardTesterStudio />
+        <Suspense fallback={null}>
+          <KeyboardTesterStudio />
+        </Suspense>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-12">
           <Panel className={`space-y-4 p-4 ${isTextTool || isCssStudio || isColorStudio ? "lg:col-span-5" : "lg:col-span-6"}`}>

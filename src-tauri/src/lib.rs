@@ -428,6 +428,12 @@ struct NamedBase64File {
     base64: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct NamedSourceFile {
+    filename: String,
+    source: String,
+}
+
 fn decode_b64_payload(raw: &str) -> Result<Vec<u8>, String> {
     let cleaned = raw
         .split_once(";base64,")
@@ -492,6 +498,51 @@ async fn save_base64_files_to_dir(
     .map_err(|e| format!("Batch save task failed: {e}"))?
 }
 
+/// Copy an engine-produced temp/output file to a user-chosen destination
+/// without round-tripping its bytes through base64 IPC.
+#[tauri::command]
+async fn save_file_from_path(source: String, dest: String) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let src = PathBuf::from(&source);
+        if !src.is_file() {
+            return Err(format!("Source file does not exist: {source}"));
+        }
+        let dst = PathBuf::from(&dest);
+        if let Some(parent) = dst.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::copy(&src, &dst).map_err(|e| e.to_string())?;
+        Ok(std::fs::metadata(&dst).map(|m| m.len()).unwrap_or(0))
+    })
+    .await
+    .map_err(|e| format!("Save task failed: {e}"))?
+}
+
+#[tauri::command]
+async fn save_files_from_paths_to_dir(
+    dir: String,
+    files: Vec<NamedSourceFile>,
+) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let out_dir = PathBuf::from(&dir);
+        std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+        let mut saved = Vec::with_capacity(files.len());
+        for (idx, f) in files.iter().enumerate() {
+            let src = PathBuf::from(&f.source);
+            if !src.is_file() {
+                return Err(format!("Source file does not exist: {}", f.source));
+            }
+            let safe_name = sanitize_filename(&f.filename, idx);
+            let target = out_dir.join(safe_name);
+            std::fs::copy(&src, &target).map_err(|e| e.to_string())?;
+            saved.push(target.to_string_lossy().into_owned());
+        }
+        Ok(saved)
+    })
+    .await
+    .map_err(|e| format!("Batch save task failed: {e}"))?
+}
+
 #[tauri::command]
 async fn reveal_in_folder(path: String) -> Result<(), String> {
     let target = PathBuf::from(&path);
@@ -548,6 +599,8 @@ pub fn run() {
             run_pipeline,
             save_base64_file,
             save_base64_files_to_dir,
+            save_file_from_path,
+            save_files_from_paths_to_dir,
             reveal_in_folder,
         ])
         .run(tauri::generate_context!())

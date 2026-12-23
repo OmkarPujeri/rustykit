@@ -1,14 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { Badge, Panel, PanelHeader } from "../ui";
 
-export const MARKDOWN_STUDIO_MODES = new Set([
-  "markdown-preview",
-  "markdown-editor",
-  "markdown-to-html",
-  "markdown-formatter",
-  "markdown-to-pdf",
-]);
-
 function renderInline(line: string, keyPrefix: string): ReactNode[] {
   const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[([^\]]+)\]\((https?:\/\/[^)]+)\))/g;
   const out: ReactNode[] = [];

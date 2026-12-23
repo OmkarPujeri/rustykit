@@ -188,7 +188,7 @@ export function Home({
             className="rk-dropwell mt-4 flex w-full items-center justify-center gap-3 px-4 py-6 text-center cursor-pointer"
           >
             <span
-              className="rk-drop-icon rk-float flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+              className="rk-drop-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
               style={{
                 background: "linear-gradient(135deg, rgba(232,93,42,0.22), rgba(139,92,246,0.20))",
                 border: "1px solid var(--accent-border)",

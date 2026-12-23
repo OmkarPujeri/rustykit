@@ -70,8 +70,6 @@ function luminance([r, g, b]: [number, number, number]): number {
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 }
 
-export const COLOR_STUDIO_MODES = new Set(["contrast-checker", "color-tools", "palette-generator"]);
-
 export function ColorStudio({
   mode,
   values,

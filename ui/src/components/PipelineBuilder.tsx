@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Badge, Banner, Button, IconButton, Panel, SectionLabel, TextInput } from "./ui";
 import { ToolFields } from "./ToolFields";
+import "../lib/contracts";
 import { buildFieldParams, initialFieldValues } from "../lib/buildParams";
 import { CATEGORY_META, categoryCssVars, fileBasename, isImagePath } from "../lib/categories";
 import { resolveContract, type FieldValues } from "../lib/toolContract";

@@ -1187,6 +1187,18 @@ mod tests {
                 cmd.arg(a);
             }
             let status = cmd.arg(&sample_path).status().unwrap();
+            if !status.success() && ext == "ogg" {
+                let enc_out = std::process::Command::new(&ffmpeg_bin)
+                    .args(["-hide_banner", "-encoders"])
+                    .output()
+                    .ok()
+                    .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+                    .unwrap_or_default();
+                if !enc_out.contains("libvorbis") {
+                    eprintln!("skipping ogg fixture: ffmpeg build lacks libvorbis");
+                    continue;
+                }
+            }
             assert!(status.success(), "ffmpeg failed creating {ext} fixture");
 
             let raw = std::fs::read(&sample_path).unwrap();

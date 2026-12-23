@@ -2,12 +2,6 @@ import { useMemo, type ReactNode } from "react";
 import { Badge, Banner, Panel, PanelHeader } from "../ui";
 import type { FieldValues } from "../../lib/toolContract";
 
-export const REGEX_STUDIO_MODES = new Set([
-  "regex-tester",
-  "regex-match-extractor",
-  "regex-splitter",
-]);
-
 const QUICK_PATTERNS = [
   { label: "Email", pattern: "[\\w.-]+@[\\w.-]+\\.\\w{2,}" },
   { label: "URL", pattern: "https?://[^\\s]+" },

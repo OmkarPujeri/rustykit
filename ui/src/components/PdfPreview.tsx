@@ -1,10 +1,26 @@
 import { useEffect, useState } from "react";
 import { base64ToBytes } from "../lib/resultView";
 
-export function PdfPreview({ base64, title }: { base64: string; title: string }) {
+export function PdfPreview({
+  base64,
+  src,
+  title,
+}: {
+  base64?: string;
+  src?: string;
+  title: string;
+}) {
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
+    if (src) {
+      setUrl(src);
+      return;
+    }
+    if (!base64) {
+      setUrl(null);
+      return;
+    }
     try {
       const bytes = base64ToBytes(base64);
       const copy = new Uint8Array(bytes.byteLength);
@@ -16,7 +32,7 @@ export function PdfPreview({ base64, title }: { base64: string; title: string })
     } catch {
       setUrl(null);
     }
-  }, [base64]);
+  }, [base64, src]);
 
   if (!url) return null;
 

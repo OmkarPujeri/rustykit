@@ -27,7 +27,8 @@ pub struct ExtractedFrame {
     pub index: usize,
     pub path: Option<String>,
     pub byte_size: usize,
-    pub base64: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base64: Option<String>,
 }
 
 fn find_binary(name: &str) -> Option<PathBuf> {
@@ -442,6 +443,7 @@ pub fn extract_video_frames(
         }
     };
 
+    let include_b64 = output_dir.is_none();
     if let Some(count) = evenly_spaced_count {
         let count = count.clamp(1, 50);
         let info = inspect_video(input_path, false)?;
@@ -469,7 +471,11 @@ pub fn extract_video_frames(
                 index: i + 1,
                 path: output_dir.map(|_| out_file.to_string_lossy().to_string()),
                 byte_size: bytes.len(),
-                base64: B64.encode(&bytes),
+                base64: if include_b64 {
+                    Some(B64.encode(&bytes))
+                } else {
+                    None
+                },
             });
         }
         return Ok(frames);
@@ -502,7 +508,11 @@ pub fn extract_video_frames(
             index: idx + 1,
             path: output_dir.map(|_| p.to_string_lossy().to_string()),
             byte_size: bytes.len(),
-            base64: B64.encode(&bytes),
+            base64: if include_b64 {
+                Some(B64.encode(&bytes))
+            } else {
+                None
+            },
         });
     }
     Ok(frames)

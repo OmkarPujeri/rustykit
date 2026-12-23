@@ -375,10 +375,20 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
         "pdf-viewer" => {
             let bytes = read_primary_bytes(&params)?;
             let inspection = inspect_pdf(&bytes)?;
-            let embedded_images = extract_embedded_images(&bytes, 16)?;
+            let out_dir = str_param(&params, &["output_dir"]).map(PathBuf::from);
+            let embedded_images = extract_embedded_images(&bytes, 16, out_dir.as_deref())?;
             let dpi = u64_param(&params, &["dpi"], 96) as u32;
+            let include_b64 = bool_param(&params, &["include_base64", "return_base64"], out_dir.is_none());
             let rendered_pages = if bool_param(&params, &["render_pages"], false) {
-                rasterize_pdf_pages(&bytes, inspection.page_count, "png", dpi, None).ok()
+                rasterize_pdf_pages(
+                    &bytes,
+                    inspection.page_count,
+                    "png",
+                    dpi,
+                    out_dir.as_deref(),
+                    include_b64,
+                )
+                .ok()
             } else {
                 None
             };
@@ -436,7 +446,8 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
             }
             let bytes = read_primary_bytes(&params)?;
             let inspection = inspect_pdf(&bytes)?;
-            let embedded_images = extract_embedded_images(&bytes, 12)?;
+            let out_dir = str_param(&params, &["output_dir"]).map(PathBuf::from);
+            let embedded_images = extract_embedded_images(&bytes, 12, out_dir.as_deref())?;
             Ok(json!({
                 "mode": mode,
                 "inspection": inspection,
@@ -498,6 +509,8 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
             if let Some(ref dir) = out_dir {
                 std::fs::create_dir_all(dir).map_err(KitError::Io)?;
             }
+            let include_b64 =
+                bool_param(&params, &["include_base64", "return_base64"], out_dir.is_none());
 
             let files: Vec<Value> = parts
                 .into_par_iter()
@@ -510,13 +523,15 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
                     } else {
                         None
                     };
-                    Ok(json!({
-                        "filename": name,
-                        "page_count": count,
-                        "byte_size": part_bytes.len(),
-                        "path": saved,
-                        "base64": B64.encode(&part_bytes),
-                    }))
+                    let mut item = serde_json::Map::new();
+                    item.insert("filename".into(), json!(name));
+                    item.insert("page_count".into(), json!(count));
+                    item.insert("byte_size".into(), json!(part_bytes.len()));
+                    item.insert("path".into(), json!(saved));
+                    if include_b64 {
+                        item.insert("base64".into(), json!(B64.encode(&part_bytes)));
+                    }
+                    Ok(Value::Object(item))
                 })
                 .collect::<KitResult<_>>()?;
 
@@ -918,16 +933,8 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
         "pdf-images" => {
             let bytes = read_primary_bytes(&params)?;
             let limit = u64_param(&params, &["limit", "max_images"], 100) as usize;
-            let images = extract_embedded_images(&bytes, limit)?;
-            if let Some(dir) = str_param(&params, &["output_dir"]) {
-                std::fs::create_dir_all(dir).map_err(KitError::Io)?;
-                for (idx, img) in images.iter().enumerate() {
-                    if let Ok(raw) = B64.decode(&img.base64) {
-                        let p = Path::new(dir).join(format!("img_{:03}.{}", idx + 1, img.format));
-                        let _ = std::fs::write(p, raw);
-                    }
-                }
-            }
+            let out_dir = str_param(&params, &["output_dir"]).map(PathBuf::from);
+            let images = extract_embedded_images(&bytes, limit, out_dir.as_deref())?;
             Ok(json!({
                 "mode": mode,
                 "image_count": images.len(),
@@ -1009,7 +1016,16 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
             let fmt = str_param(&params, &["format", "output_format"]).unwrap_or(default_fmt);
             let dpi = u64_param(&params, &["dpi"], 150) as u32;
             let out_dir = str_param(&params, &["output_dir"]).map(PathBuf::from);
-            let pages = rasterize_pdf_pages(&bytes, page_count, fmt, dpi, out_dir.as_deref())?;
+            let include_b64 =
+                bool_param(&params, &["include_base64", "return_base64"], out_dir.is_none());
+            let pages = rasterize_pdf_pages(
+                &bytes,
+                page_count,
+                fmt,
+                dpi,
+                out_dir.as_deref(),
+                include_b64,
+            )?;
             Ok(json!({
                 "mode": mode,
                 "format": fmt,
@@ -1022,12 +1038,17 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
             let doc = load_doc(&bytes)?;
             let page_count = doc.get_pages().len();
             let dpi = u64_param(&params, &["dpi"], 150) as u32;
-            let rendered = rasterize_pdf_pages(&bytes, page_count, "png", dpi, None)?;
+            let rendered = rasterize_pdf_pages(&bytes, page_count, "png", dpi, None, true)?;
             let imgs: Vec<Vec<u8>> = rendered
                 .into_iter()
-                .map(|r| B64.decode(&r.base64))
-                .collect::<Result<_, _>>()
-                .map_err(|e| KitError::ExecutionFailed(format!("Base64 decode error: {e}")))?;
+                .map(|r| {
+                    let b64 = r.base64.ok_or_else(|| {
+                        KitError::ExecutionFailed("Missing rasterized page data".to_string())
+                    })?;
+                    B64.decode(&b64)
+                        .map_err(|e| KitError::ExecutionFailed(format!("Base64 decode error: {e}")))
+                })
+                .collect::<KitResult<_>>()?;
             let flat_pdf = images_to_pdf_bytes(&imgs, false)?;
             finalize_pdf_output(mode, flat_pdf, &params, json!({ "flattened": true }))
         }
@@ -1056,12 +1077,17 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
             }
             let page_count = load_doc(&stamped)?.get_pages().len();
             let dpi = u64_param(&params, &["dpi"], 150) as u32;
-            let rendered = rasterize_pdf_pages(&stamped, page_count, "png", dpi, None)?;
+            let rendered = rasterize_pdf_pages(&stamped, page_count, "png", dpi, None, true)?;
             let imgs: Vec<Vec<u8>> = rendered
                 .into_iter()
-                .map(|r| B64.decode(&r.base64))
-                .collect::<Result<_, _>>()
-                .map_err(|e| KitError::ExecutionFailed(format!("Base64 decode error: {e}")))?;
+                .map(|r| {
+                    let b64 = r.base64.ok_or_else(|| {
+                        KitError::ExecutionFailed("Missing rasterized page data".to_string())
+                    })?;
+                    B64.decode(&b64)
+                        .map_err(|e| KitError::ExecutionFailed(format!("Base64 decode error: {e}")))
+                })
+                .collect::<KitResult<_>>()?;
             let flat = images_to_pdf_bytes(&imgs, false)?;
             finalize_pdf_output(
                 mode,

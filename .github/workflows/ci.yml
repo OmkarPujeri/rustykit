@@ -14,6 +14,7 @@ jobs:
     name: Rust Workspace (Clippy & Test)
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
     steps:
@@ -22,6 +23,12 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Install optional CLI sidecars (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg qpdf poppler
+      - name: Install optional CLI sidecars (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg qpdf poppler -y --no-progress
       - name: Prepare placeholder dist for Tauri check
         shell: bash
         run: mkdir -p ui/dist && touch ui/dist/index.html

@@ -27,6 +27,8 @@ import {
   revealInFolder,
   saveBase64File,
   saveBase64FilesToDir,
+  saveFileFromPath,
+  saveFilesFromPathsToDir,
 } from "../lib/tauri";
 import {
   base64ToBytes,
@@ -144,9 +146,13 @@ export function ToolResult({
           filters: [{ name: artifact.ext.toUpperCase(), extensions: [artifact.ext] }],
         });
         if (!chosen) return;
-        await saveBase64File(chosen, artifact.base64);
+        if (artifact.sourcePath) {
+          await saveFileFromPath(artifact.sourcePath, chosen);
+        } else if (artifact.base64) {
+          await saveBase64File(chosen, artifact.base64);
+        }
         setSaved({ label: `Saved ${fileBasename(chosen)}`, path: chosen });
-      } else {
+      } else if (artifact.base64) {
         triggerBrowserBlobDownload(base64ToBytes(artifact.base64), artifact.filename, artifact.mimeType);
         setSaved({ label: `Downloaded ${artifact.filename}` });
       }
@@ -164,14 +170,25 @@ export function ToolResult({
           title: `Choose a folder for ${artifacts.length} file(s)`,
         });
         if (!picked[0]) return;
-        const output = await saveBase64FilesToDir(
-          picked[0],
-          artifacts.map((a) => ({ filename: a.filename, base64: a.base64 }))
-        );
+        const pathFiles = artifacts
+          .filter((a) => a.sourcePath)
+          .map((a) => ({ filename: a.filename, source: a.sourcePath! }));
+        const base64Files = artifacts
+          .filter((a) => !a.sourcePath && a.base64)
+          .map((a) => ({ filename: a.filename, base64: a.base64! }));
+        let output: string[] = [];
+        if (pathFiles.length > 0) {
+          output = output.concat(await saveFilesFromPathsToDir(picked[0], pathFiles));
+        }
+        if (base64Files.length > 0) {
+          output = output.concat(await saveBase64FilesToDir(picked[0], base64Files));
+        }
         setSaved({ label: `Saved ${output.length} files to ${fileBasename(picked[0])}`, path: picked[0] });
       } else {
         for (const a of artifacts) {
-          triggerBrowserBlobDownload(base64ToBytes(a.base64), a.filename, a.mimeType);
+          if (a.base64) {
+            triggerBrowserBlobDownload(base64ToBytes(a.base64), a.filename, a.mimeType);
+          }
         }
         setSaved({ label: `Downloaded ${artifacts.length} files` });
       }
@@ -473,14 +490,32 @@ export function ToolResult({
                         {showPdfPreview ? "Hide preview" : "Preview PDF"}
                       </button>
                     </div>
-                    {showPdfPreview ? <PdfPreview base64={singleBinary.base64} title={tool.title} /> : null}
+                    {showPdfPreview ? (
+                      <PdfPreview
+                        base64={singleBinary.base64}
+                        src={singleBinary.sourcePath ? assetUrl(singleBinary.sourcePath) : undefined}
+                        title={tool.title}
+                      />
+                    ) : null}
                   </div>
                 ) : singleBinary.mimeType.startsWith("audio/") ? (
-                  <audio controls src={`data:${singleBinary.mimeType};base64,${singleBinary.base64}`} className="w-full" />
+                  <audio
+                    controls
+                    src={
+                      singleBinary.sourcePath
+                        ? assetUrl(singleBinary.sourcePath)
+                        : `data:${singleBinary.mimeType};base64,${singleBinary.base64 ?? ""}`
+                    }
+                    className="w-full"
+                  />
                 ) : singleBinary.mimeType.startsWith("video/") ? (
                   <video
                     controls
-                    src={`data:${singleBinary.mimeType};base64,${singleBinary.base64}`}
+                    src={
+                      singleBinary.sourcePath
+                        ? assetUrl(singleBinary.sourcePath)
+                        : `data:${singleBinary.mimeType};base64,${singleBinary.base64 ?? ""}`
+                    }
                     className="max-h-72 w-full rounded-md bg-black"
                   />
                 ) : null}

@@ -25,7 +25,8 @@ pub struct RenderedPage {
     pub height: u32,
     pub byte_size: usize,
     pub path: Option<String>,
-    pub base64: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base64: Option<String>,
 }
 
 fn find_binary(name: &str) -> Option<PathBuf> {
@@ -207,6 +208,7 @@ pub fn rasterize_pdf_pages(
     format: &str,
     dpi: u32,
     output_dir: Option<&Path>,
+    include_base64: bool,
 ) -> KitResult<Vec<RenderedPage>> {
     let (kind, bin) = discover_rasterizer().ok_or_else(|| {
         KitError::ExternalToolMissing(
@@ -336,7 +338,11 @@ pub fn rasterize_pdf_pages(
             height,
             byte_size: final_bytes.len(),
             path: saved_path,
-            base64: B64.encode(&final_bytes),
+            base64: if include_base64 {
+                Some(B64.encode(&final_bytes))
+            } else {
+                None
+            },
         });
     }
 

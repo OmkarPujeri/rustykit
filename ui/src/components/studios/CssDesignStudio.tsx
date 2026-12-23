@@ -36,21 +36,6 @@ const num = (v: FieldValues, key: string, fb: number) => {
   return v[key] !== undefined && v[key] !== "" && Number.isFinite(n) ? n : fb;
 };
 
-export const CSS_STUDIO_MODES = new Set([
-  "gradient-generator",
-  "css-shadow",
-  "border-radius",
-  "text-shadow-generator",
-  "glassmorphism-generator",
-  "neumorphism-generator",
-  "neo-brutalism-generator",
-  "css-button-generator",
-  "css-blob-generator",
-  "css-noise-generator",
-  "font-pairing",
-  "font-inspector",
-]);
-
 const FONT_PAIRINGS: Record<string, { heading: string; body: string; mono: string; note: string }> = {
   modern: { heading: "Inter", body: "Inter", mono: "JetBrains Mono", note: "Clean UI hierarchy through weight and size." },
   editorial: { heading: "Georgia, serif", body: "system-ui, sans-serif", mono: "ui-monospace, monospace", note: "Warm serif display paired with legible sans body." },

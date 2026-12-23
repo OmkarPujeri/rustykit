@@ -2,13 +2,6 @@ import { useMemo, useState } from "react";
 import { Badge, Panel, PanelHeader } from "../ui";
 import type { FieldValues } from "../../lib/toolContract";
 
-export const DIFF_STUDIO_MODES = new Set([
-  "text-diff",
-  "diff-checker",
-  "markdown-diff",
-  "json-diff",
-]);
-
 interface DiffLine {
   kind: "same" | "add" | "del";
   leftNo?: number;

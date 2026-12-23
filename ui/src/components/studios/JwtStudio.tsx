@@ -3,8 +3,6 @@ import { Check, Copy } from "lucide-react";
 import { CodeView } from "../CodeView";
 import { Badge, Banner, Panel, PanelHeader } from "../ui";
 
-export const JWT_STUDIO_MODES = new Set(["jwt-decoder", "jwt-inspect"]);
-
 function decodeB64Url(segment: string): string {
   const norm = segment.replace(/-/g, "+").replace(/_/g, "/");
   const padded = norm + "=".repeat((4 - (norm.length % 4)) % 4);
