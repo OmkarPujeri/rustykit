@@ -55,7 +55,21 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "12.0"
+      "minimumSystemVersion": "12.0",
+      "dmg": {
+        "windowSize": {
+          "width": 660,
+          "height": 440
+        },
+        "appPosition": {
+          "x": 180,
+          "y": 150
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 150
+        }
+      }
     }
   }
 }

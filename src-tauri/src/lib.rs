@@ -237,16 +237,6 @@ fn build_runtime_status() -> RuntimeStatus {
         .unwrap_or(false);
     let ffmpeg_lookup = locate_binary("ffmpeg");
     let ffprobe_lookup = locate_binary("ffprobe");
-    let soffice_lookup = locate_binary("soffice")
-        .or_else(|| locate_binary("libreoffice"))
-        .or_else(|| {
-            let mac = PathBuf::from("/Applications/LibreOffice.app/Contents/MacOS/soffice");
-            mac.is_file().then_some(rustykit_core::BinaryLookup {
-                name: "soffice".to_string(),
-                path: mac,
-                source: BinarySource::System,
-            })
-        });
 
     let deps = vec![
         RuntimeDepStatus {
@@ -332,18 +322,6 @@ fn build_runtime_status() -> RuntimeStatus {
             install_mac: "brew install ffmpeg".into(),
             install_win: "winget install Gyan.FFmpeg".into(),
         },
-        RuntimeDepStatus {
-            id: "soffice".into(),
-            label: "LibreOffice (optional)".into(),
-            summary: "Pixel-exact Word/PowerPoint layout. Built-in native Rust renderer already handles headings, bold/italic, bullets, tables, and embedded images offline.".into(),
-            available: soffice_lookup.is_some(),
-            partial_fallback: true,
-            source: soffice_lookup.as_ref().map(|l| source_label(l.source)).unwrap_or("missing").into(),
-            path: soffice_lookup.map(|l| l.path.to_string_lossy().into_owned()),
-            affected_tools: vec!["docx-to-pdf".into(), "pptx-to-pdf".into()],
-            install_mac: "brew install --cask libreoffice".into(),
-            install_win: "winget install TheDocumentFoundation.LibreOffice".into(),
-        },
     ];
 
     RuntimeStatus {
@@ -371,7 +349,7 @@ async fn open_managed_bin_dir() -> Result<String, String> {
 
 #[tauri::command]
 async fn import_runtime_binary(dep_id: String, source_path: String) -> Result<RuntimeStatus, String> {
-    let allowed = ["qpdf", "pdftoppm", "mutool", "gs", "ffmpeg", "ffprobe", "soffice"];
+    let allowed = ["qpdf", "pdftoppm", "mutool", "gs", "ffmpeg", "ffprobe"];
     if !allowed.contains(&dep_id.as_str()) {
         return Err(format!("Unsupported runtime binary id: '{dep_id}'"));
     }
@@ -622,7 +600,7 @@ mod tests {
         assert!(status.native_office_pdf);
         assert!(!status.managed_bin_dir.is_empty());
         let ids: Vec<&str> = status.dependencies.iter().map(|d| d.id.as_str()).collect();
-        assert_eq!(ids, vec!["qpdf", "pdftoppm", "ffmpeg", "ffprobe", "soffice"]);
+        assert_eq!(ids, vec!["qpdf", "pdftoppm", "ffmpeg", "ffprobe"]);
         for dep in &status.dependencies {
             assert!(!dep.affected_tools.is_empty());
             assert!(!dep.install_mac.is_empty());

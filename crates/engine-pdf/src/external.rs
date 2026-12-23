@@ -60,17 +60,6 @@ pub fn discover_rasterizer() -> Option<(RasterizerKind, PathBuf)> {
     None
 }
 
-pub fn discover_soffice() -> Option<PathBuf> {
-    if let Some(p) = find_binary("soffice").or_else(|| find_binary("libreoffice")) {
-        return Some(p);
-    }
-    let mac_app = PathBuf::from("/Applications/LibreOffice.app/Contents/MacOS/soffice");
-    if mac_app.is_file() {
-        return Some(mac_app);
-    }
-    None
-}
-
 pub fn run_qpdf_protect(
     input_pdf: &[u8],
     user_password: &str,
@@ -354,12 +343,9 @@ pub fn rasterize_pdf_pages(
     Ok(rendered)
 }
 
-/// Converts DOCX/PPTX/XLSX to PDF. Uses LibreOffice (`soffice`) when available for pixel-exact
-/// layout fidelity, otherwise uses pure-Rust `office2pdf` (Typst layout engine with tables,
-/// shapes, headers/footers, slide masters, gradients, and embedded fonts), and finally falls back
-/// to rustyKit's lightweight native Office XML renderer for edge-case files.
-/// Returns `(pdf_bytes, converter_used)`.
-pub fn office_to_pdf(input_path: &Path) -> KitResult<(Vec<u8>, &'static str)> {
+/// Converts DOCX/PPTX/XLSX to PDF using pure-Rust `office2pdf` (Typst layout engine).
+/// Single offline engine — no LibreOffice or external binaries required.
+pub fn office_to_pdf(input_path: &Path) -> KitResult<Vec<u8>> {
     if !input_path.is_file() {
         return Err(KitError::InvalidInput(format!(
             "Input office file does not exist: {}",
@@ -367,39 +353,14 @@ pub fn office_to_pdf(input_path: &Path) -> KitResult<(Vec<u8>, &'static str)> {
         )));
     }
 
-    if let Some(soffice) = discover_soffice() {
-        let out_dir = tempfile::tempdir()?;
-        let out = Command::new(&soffice)
-            .args(["--headless", "--convert-to", "pdf", "--outdir"])
-            .arg(out_dir.path())
-            .arg(input_path)
-            .output()
-            .map_err(|e| KitError::ExecutionFailed(format!("Failed running LibreOffice: {e}")))?;
+    let result = office2pdf::convert(input_path)
+        .map_err(|e| KitError::ExecutionFailed(format!("Office-to-PDF conversion failed: {e}")))?;
 
-        if !out.status.success() {
-            return Err(KitError::ExecutionFailed(format!(
-                "LibreOffice conversion failed: {}",
-                String::from_utf8_lossy(&out.stderr)
-            )));
-        }
-
-        let pdf_file = std::fs::read_dir(out_dir.path())?
-            .filter_map(|e| e.ok().map(|d| d.path()))
-            .find(|p| p.extension().and_then(|e| e.to_str()) == Some("pdf"))
-            .ok_or_else(|| {
-                KitError::ExecutionFailed("LibreOffice produced no PDF output".to_string())
-            })?;
-
-        let bytes = std::fs::read(pdf_file).map_err(KitError::Io)?;
-        return Ok((bytes, "libreoffice"));
+    if !result.pdf.starts_with(b"%PDF-") {
+        return Err(KitError::ExecutionFailed(
+            "Office-to-PDF converter produced invalid PDF output".to_string(),
+        ));
     }
 
-    if let Ok(result) = office2pdf::convert(input_path) {
-        if result.pdf.starts_with(b"%PDF-") {
-            return Ok((result.pdf, "office2pdf"));
-        }
-    }
-
-    let bytes = crate::office::office_to_pdf_native(input_path)?;
-    Ok((bytes, "native_office_renderer"))
+    Ok(result.pdf)
 }

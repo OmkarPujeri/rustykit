@@ -617,16 +617,20 @@ fn deep_audit_messy_pdfs_office_and_exif() {
     check_qpdf(&rot_out, "owner-locked auto-unlock rotate");
     assert_eq!(pdfinfo_pages(&rot_out), 2);
 
-    // 3. Real .docx & .pptx containers: detection precision + native offline PDF fallback.
+    // 3. Valid OOXML .docx container: detection precision + office2pdf conversion.
     let docx_path = root.join("report.docx");
     {
         let f = fs::File::create(&docx_path).unwrap();
         let mut z = zip::ZipWriter::new(f);
         let opt = zip::write::SimpleFileOptions::default();
         z.start_file("[Content_Types].xml", opt).unwrap();
-        z.write_all(br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>"#).unwrap();
+        z.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#).unwrap();
+        z.start_file("_rels/.rels", opt).unwrap();
+        z.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#).unwrap();
+        z.start_file("word/_rels/document.xml.rels", opt).unwrap();
+        z.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>"#).unwrap();
         z.start_file("word/document.xml", opt).unwrap();
-        z.write_all(br#"<w:document><w:body><w:p><w:r><w:t>Project Audit &amp; Summary</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraph works offline.</w:t></w:r></w:p></w:body></w:document>"#).unwrap();
+        z.write_all(br#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Project Audit &amp; Summary</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraph works offline.</w:t></w:r></w:p></w:body></w:document>"#).unwrap();
         z.finish().unwrap();
     }
     let det = engine_detect::detect_file(&docx_path).unwrap();

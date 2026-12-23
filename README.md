@@ -31,7 +31,7 @@ Drop any file or paste any snippet into the **Universal Drop Zone**—rustyKit d
 
 - **100% On-Device Processing** — Zero cloud uploads, zero telemetry, zero external CDNs. 546 of 547 tools run completely offline (`http-client` is opt-in API testing).
 - **Native Multi-Core Performance** — Powered by 12 modular Rust engine crates with `rayon` parallelism.
-- **Lightweight Desktop Footprint** — ~17 MB macOS `.dmg` installer (~40 MB release binary) and ~60–110 MB idle RAM on macOS (WKWebView) / ~80–150 MB on Windows (WebView2).
+- **Lightweight Desktop Footprint** — ~30.5 MiB macOS `.dmg` installer (`64 MB` stripped release binary, `65.8 MiB` `.app`) and ~60–110 MB idle RAM on macOS (WKWebView) / ~80–150 MB on Windows (WebView2).
 
 ---
 
@@ -139,7 +139,7 @@ npx @tauri-apps/cli build
 
 ### Optional Local CLI Sidecars
 
-Core engines run purely in Rust with zero external dependencies — including **MP3/M4A/AAC/ALAC/FLAC/OGG/Vorbis/WAV decoding** via `symphonia` and a **native DOCX/PPTX → PDF renderer** (headings, bold/italic, bullets, tables, and embedded images). Open **Optional Packs** (click **Rust native** in the sidebar footer) to inspect status, copy install commands, or import portable binaries into rustyKit's managed bin directory.
+Core engines run purely in Rust with zero external dependencies — including **MP3/M4A/AAC/ALAC/FLAC/OGG/Vorbis/WAV decoding** via `symphonia` and **built-in DOCX/PPTX → PDF conversion** via [`office2pdf`](https://github.com/developer0hye/office2pdf) (Typst layout engine). Open **Optional Packs** (click **Rust native** in the sidebar footer) to inspect status, copy install commands, or import portable binaries into rustyKit's managed bin directory.
 
 For release packaging with bundled sidecars, run `scripts/fetch-sidecars.sh` and build with `npx @tauri-apps/cli build --config src-tauri/tauri.sidecars.conf.json`.
 
@@ -148,7 +148,6 @@ For release packaging with bundled sidecars, run `scripts/fetch-sidecars.sh` and
 | `ffmpeg` / `ffprobe` | Video compression/trim/GIF (14 tools) & compressed audio output (MP3/M4A/OGG/FLAC) | `brew install ffmpeg` | `winget install Gyan.FFmpeg` |
 | `qpdf` | AES-256 PDF password protect, unlock & restrict (4 tools) | `brew install qpdf` | `winget install QPDF.QPDF` |
 | `pdftoppm` (Poppler) | Multi-page PDF → PNG/JPG/WebP, flatten & raster redact (8 tools + thumbnails) | `brew install poppler` | `choco install poppler` |
-| `soffice` (LibreOffice) | Pixel-exact layout fidelity for `docx-to-pdf` & `pptx-to-pdf` *(native renderer works offline without it)* | `brew install --cask libreoffice` | `winget install TheDocumentFoundation.LibreOffice` |
 
 ---
 
@@ -159,6 +158,18 @@ For release packaging with bundled sidecars, run `scripts/fetch-sidecars.sh` and
 - **No Shell Injection or Process-Table Secret Leaks:** External CLI binaries are invoked directly via `std::process::Command` (never via shell), and `qpdf` receives passwords via stdin (`@-` / `--password-file=-`).
 - **Zip-Slip Protection:** Archive extraction strictly enforces `enclosed_name()` path containment.
 - **Hardened WebView:** Strict CSP (`script-src 'self'`), scoped Tauri `assetProtocol`, sandboxed `WebPlayground` iframe, and zero `dangerouslySetInnerHTML`/`eval`.
+
+---
+
+## Third-Party Libraries
+
+rustyKit compiles these key open-source Rust crates directly into its native binary (no separate installs required):
+
+- **[`office2pdf`](https://github.com/developer0hye/office2pdf)** (Apache-2.0) — built-in pure-Rust DOCX/PPTX → PDF conversion powered by **[`typst`](https://github.com/typst/typst)** (Apache-2.0)
+- **[`lopdf`](https://github.com/J-F-Liu/lopdf)** (MIT) — PDF manipulation, merging, splitting, compression & inspection
+- **[`symphonia`](https://github.com/pdeljanov/Symphonia)** (MPL-2.0) — pure-Rust MP3/M4A/AAC/ALAC/FLAC/OGG/WAV decoding
+- **[`image`](https://github.com/image-rs/image)** / **[`resvg`](https://github.com/RazrFalcon/resvg)** — image processing & SVG rendering
+- **[`tauri`](https://tauri.app)** (MIT / Apache-2.0) — lightweight cross-platform desktop shell
 
 ---
 

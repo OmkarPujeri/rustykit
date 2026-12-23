@@ -108,7 +108,6 @@ export function ToolWorkspace({
       runtimeStatus.dependencies.find(
         (d) =>
           !d.available &&
-          d.id !== "soffice" &&
           d.id !== "ffprobe" &&
           d.affected_tools.includes(tool.slug) &&
           !(d.id === "ffmpeg" && tool.slug === "audio-converter")

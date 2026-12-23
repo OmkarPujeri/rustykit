@@ -34,3 +34,8 @@ chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
 walkdir = "2.5"
 tempfile = "3.14"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

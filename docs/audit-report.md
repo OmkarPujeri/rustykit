@@ -27,9 +27,9 @@ All **547 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 | `Image` | 110 | Native Rust (`image`, `resvg`, `rayon`, `kamadak-exif`) |
 | `Dev` | 109 | Native Rust (+ `reqwest` for `http-client` only) |
 | `Calc` | 82 | Native Rust (`chrono`, `chrono-tz`, `num-bigint`) |
-| `Pdf` | 72 | Native Rust (`lopdf`) + optional local CLI (`qpdf`, `pdftoppm`/`mutool`/`gs`/`sips`, `soffice`) |
+| `Pdf` | 72 | Native Rust (`lopdf`, `office2pdf` / `typst`) + optional local CLI (`qpdf`, `pdftoppm`/`mutool`/`gs`/`sips`) |
 | `Text` | 51 | Native Rust (`pulldown-cmark`, `regex`, `unicode-normalization`) |
-| `Data` | 48 | Native Rust (`serde_json`, `serde_yaml`, `quick-xml`, `csv`, `sqlformat`) |
+| `Data` | 48 | Native Rust (`serde_json`, `serde_yaml_ng`, `quick-xml`, `csv`, `sqlformat`) |
 | `Media` | 35 | Native Rust WAV DSP/Synth (`hound`) + pure-Rust `symphonia` decode (MP3/M4A/FLAC/OGG/WAV) + local `ffmpeg`/`ffprobe` (video & compressed output) |
 | `Crypto` | 17 | Native Rust (`aes-gcm`, `pbkdf2`, `ed25519-dalek`, `p256`, `rsa`, `ssh-key`, `totp-rs`) |
 | `Archive` | 8 | Native Rust (`zip`, `walkdir`, `sha2`, `rayon`) |
@@ -43,7 +43,7 @@ All **547 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 1. **External Local CLI Dependencies (optional for native tools, required for 26 specific modes):**
    - `pdf-protect`, `pdf-unlock`, `pdf-change-password`, `pdf-restrict` require `qpdf`.
    - Multi-page `pdf-to-images`, `pdf-to-png`, `pdf-to-jpg`, `pdf-to-webp`, `pdf-screenshot`, `pdf-presentation`, `pdf-flatten`, `pdf-redact` (rasterized) require `pdftoppm` (Poppler), `mutool` (MuPDF), or `gs` (Ghostscript). macOS `sips` supports single-page PDFs only; `pdf-viewer` runs without it (skips thumbnails).
-   - `docx-to-pdf` and `pptx-to-pdf` use rustyKit's upgraded native pure-Rust Office renderer (`crates/engine-pdf/src/office.rs`: headings, bold/italic, bullets, tables, page breaks, and embedded images) when LibreOffice (`soffice`) is absent; install `soffice` for pixel-exact Word/PowerPoint fidelity.
+   - `docx-to-pdf` and `pptx-to-pdf` use the single built-in pure-Rust **`office2pdf` `0.12.1`** engine (`default-features = false`, powered by `typst 0.15`, Apache-2.0) — zero LibreOffice (`soffice`) or external binary dependency.
    - All **14 audio DSP tools** + `audio-converter` → WAV now decode **MP3/M4A/AAC/ALAC/FLAC/OGG/Vorbis/WAV** natively in pure Rust via **`symphonia`** (zero `ffmpeg` required). The **14 video tools** and compressed audio encoding (MP3/M4A/OGG/FLAC) require `ffmpeg` (and optionally `ffprobe`).
    - *Unified sidecar discovery (`rustykit_core::runtime`):* checks `RUSTYKIT_BIN_DIR`, bundled app sidecars (`Contents/Resources/bin`, adjacent to exe), managed user bin directory, and system `PATH`/package manager paths. Exposed in-app via **Optional Packs** (`RuntimeDepsModal` + `get_runtime_status` / `import_runtime_binary` / `open_managed_bin_dir`) and inline missing-dependency banners in `ToolWorkspace`. Release bundling supported via `scripts/fetch-sidecars.sh` + `src-tauri/tauri.sidecars.conf.json`.
 2. **Resolved Stubs & Upgraded Tool Studios (2026-12-20):**
@@ -79,14 +79,14 @@ All **547 tools** in `crates/rustykit-core/src/catalog.json` map to a valid engi
 | **Low-Med** | `engine-crypto` `decrypt_file` checked `iterations >= 10_000` with no upper cap (CPU DoS via crafted header) and defaulted to 100,000 PBKDF2 iterations. | **Fixed** | Added `MAX_ITERATIONS = 10_000_000` validation in `decrypt_file` (with unit test) and raised `DEFAULT_ITERATIONS` to `600_000` (OWASP PBKDF2-HMAC-SHA256 recommendation). |
 | **Low** | `engine-dev` `http-client` accepted arbitrary URL schemes and unbounded response bodies. | **Fixed** | Restricted `http-client` to `http://` and `https://` schemes only (with unit test) and capped response body reads to 10 MiB. |
 | **Low** | `engine-media` used unsanitized `format` parameter directly as a temp-file suffix. | **Fixed** | Sanitized `target_ext` to ASCII alphanumeric characters only (max 10 chars). |
-| **Info** | Dependency advisories: `rsa 0.9` (`RUSTSEC-2023-0071`) and `serde_yaml 0.9` (`RUSTSEC-2024-0320`). | **Fixed** | Upgraded `rsa` to `0.10.0` (with `ssh-key 0.7.1` & `getrandom 0.4` `SysRng`) and migrated `serde_yaml` to `serde_yaml_ng 0.10.0` (`serde_yml` is deprecated). |
+| **Info** | Dependency advisories: `rsa 0.9` (`RUSTSEC-2023-0071`) and `serde_yaml 0.9` (`RUSTSEC-2024-0320`). | **Fixed** (direct) | Upgraded `rsa` to `0.10.0` (with `ssh-key 0.7.1` & `getrandom 0.4` `SysRng`) and migrated `engine-data` to `serde_yaml_ng 0.10.0` (`serde_yml` is deprecated). Note: `hayagriva` (transitive dep of `typst 0.15` via `office2pdf`) still pulls `serde_yaml 0.9.34+deprecated` transitively into `Cargo.lock`. |
 
 ---
 
 ## 4. Offline-First & Runtime Resource Profile
 
 - **Offline-first:** **Yes (546/547 tools strictly offline).** Zero telemetry, zero analytics, zero external fonts/CDNs. The sole network-capable tool is `http-client`, which only sends requests on explicit user action.
-- **On-disk footprint:** ~40 MB native release binary (`target/release/rustykit`), including embedded `ui/dist` (~770 KB uncompressed).
+- **On-disk footprint:** `64 MB` stripped release binary (`target/release/rustykit`, `[profile.release]` `strip = true`, `lto = "thin"`, `codegen-units = 1`), `65.80 MiB` macOS `.app`, `30.53 MiB` `.dmg` — includes embedded `ui/dist` and built-in `office2pdf`/`typst`.
 - **Idle RAM usage:**
   - **macOS (WKWebView):** ~60–110 MB total (Rust backend ~15–25 MB + WebKit helpers ~45–85 MB).
   - **Windows (WebView2):** ~80–150 MB total.
