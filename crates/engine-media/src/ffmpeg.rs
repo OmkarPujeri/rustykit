@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -378,6 +379,44 @@ pub fn build_atempo_chain(speed: f64) -> String {
     filters.join(",")
 }
 
+/// Returns the best available OGG audio encoder flags for the installed `ffmpeg`.
+///
+/// Order of preference:
+/// 1. `libvorbis` (widest compatibility, full channel support)
+/// 2. `vorbis` with `-strict -2 -ac 2` (built-in FFmpeg Vorbis encoder, stereo-only)
+/// 3. `libopus` (valid OGG/Opus container when no Vorbis encoder is compiled in)
+pub fn ogg_encoder_args() -> &'static [&'static str] {
+    static ENCODER: OnceLock<&'static [&'static str]> = OnceLock::new();
+    ENCODER.get_or_init(|| {
+        let output = discover_ffmpeg()
+            .and_then(|bin| {
+                Command::new(bin)
+                    .args(["-hide_banner", "-encoders"])
+                    .output()
+                    .ok()
+            })
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default();
+
+        let has_encoder = |name: &str| {
+            output
+                .lines()
+                .filter_map(|line| line.split_whitespace().nth(1))
+                .any(|enc| enc == name)
+        };
+
+        if has_encoder("libvorbis") {
+            &["-c:a", "libvorbis"]
+        } else if has_encoder("vorbis") {
+            &["-c:a", "vorbis", "-strict", "-2", "-ac", "2"]
+        } else if has_encoder("libopus") {
+            &["-c:a", "libopus"]
+        } else {
+            &["-c:a", "libvorbis"]
+        }
+    })
+}
+
 pub fn build_audio_convert_args(
     input_path: &Path,
     output_path: &Path,
@@ -394,9 +433,12 @@ pub fn build_audio_convert_args(
             args.extend(["-c:a".into(), "libmp3lame".into()]);
             args.extend(["-b:a".into(), bitrate.unwrap_or("192k").to_string()]);
         }
-        "ogg" | "opus" => {
-            let codec = if ext == "opus" { "libopus" } else { "libvorbis" };
-            args.extend(["-c:a".into(), codec.into()]);
+        "ogg" => {
+            args.extend(ogg_encoder_args().iter().map(|s| (*s).to_string()));
+            args.extend(["-b:a".into(), bitrate.unwrap_or("160k").to_string()]);
+        }
+        "opus" => {
+            args.extend(["-c:a".into(), "libopus".into()]);
             args.extend(["-b:a".into(), bitrate.unwrap_or("160k").to_string()]);
         }
         "m4a" | "aac" => {

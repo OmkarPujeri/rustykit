@@ -894,7 +894,7 @@ pub fn execute(mode: &str, params: Value) -> KitResult<Value> {
                     "mp3" => args.extend(["-c:a".into(), "libmp3lame".into(), "-b:a".into(), "192k".into()]),
                     "flac" => args.extend(["-c:a".into(), "flac".into()]),
                     "m4a" | "aac" => args.extend(["-c:a".into(), "aac".into()]),
-                    "ogg" => args.extend(["-c:a".into(), "libvorbis".into()]),
+                    "ogg" => args.extend(ffmpeg::ogg_encoder_args().iter().map(|s| (*s).to_string())),
                     _ => args.extend(["-c:a".into(), "pcm_s16le".into()]),
                 }
                 args.push(out.to_string_lossy().to_string());
@@ -1174,12 +1174,18 @@ mod tests {
         let Some(ffmpeg_bin) = discover_ffmpeg() else {
             return;
         };
+        let ogg_args = ffmpeg::ogg_encoder_args();
+        let ogg_is_vorbis = ogg_args.contains(&"libvorbis") || ogg_args.contains(&"vorbis");
         for (ext, codec_args) in [
             ("mp3", vec!["-c:a", "libmp3lame", "-b:a", "128k"]),
             ("flac", vec!["-c:a", "flac"]),
             ("m4a", vec!["-c:a", "aac", "-b:a", "128k"]),
-            ("ogg", vec!["-c:a", "libvorbis"]),
+            ("ogg", ogg_args.to_vec()),
         ] {
+            if ext == "ogg" && !ogg_is_vorbis {
+                eprintln!("skipping ogg fixture: symphonia is built without opus decoder");
+                continue;
+            }
             let sample_path = dir.path().join(format!("sample.{ext}"));
             let mut cmd = std::process::Command::new(&ffmpeg_bin);
             cmd.arg("-y").arg("-loglevel").arg("error").arg("-i").arg(&wav_path);
@@ -1187,18 +1193,6 @@ mod tests {
                 cmd.arg(a);
             }
             let status = cmd.arg(&sample_path).status().unwrap();
-            if !status.success() && ext == "ogg" {
-                let enc_out = std::process::Command::new(&ffmpeg_bin)
-                    .args(["-hide_banner", "-encoders"])
-                    .output()
-                    .ok()
-                    .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-                    .unwrap_or_default();
-                if !enc_out.contains("libvorbis") {
-                    eprintln!("skipping ogg fixture: ffmpeg build lacks libvorbis");
-                    continue;
-                }
-            }
             assert!(status.success(), "ffmpeg failed creating {ext} fixture");
 
             let raw = std::fs::read(&sample_path).unwrap();
