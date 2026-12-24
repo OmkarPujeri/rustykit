@@ -30,7 +30,7 @@
 
 - **Local by default** — Zero cloud uploads, zero telemetry, zero external fonts or CDNs. **546 of 547** tools run strictly offline (`http-client` only makes requests when you click Send).
 - **Native speed** — 12 modular Rust engine crates with `rayon` parallelism.
-- **Compact footprint** — `30.5 MiB` macOS `.dmg` (`64 MB` stripped binary, `65.8 MiB` `.app`) and `~115 MB` fresh / `~114 MB` settled idle RAM on macOS (`MEM`, `~80–150 MB` on Windows).
+- **Compact footprint** — `30.5 MiB` macOS Apple Silicon `.dmg` (`32.1 MiB` Intel), `20.9 MiB` Windows setup `.exe`, and `~115 MB` fresh / `~114 MB` settled idle RAM on macOS (`MEM`, `~80–150 MB` on Windows).
 
 ---
 
@@ -38,9 +38,18 @@
 
 Download prebuilt installers from **[GitHub Releases](https://github.com/OmkarPujeri/rustykit/releases/latest)** (`v0.1.0`):
 
-- **macOS (Apple Silicon / M1–M4):** `rustyKit_0.1.0_aarch64.dmg`
-- **macOS (Intel):** `rustyKit_0.1.0_x64.dmg`
-- **Windows (64-bit):** `rustyKit_0.1.0_x64-setup.exe` or `rustyKit_0.1.0_x64_en-US.msi`
+| Platform | Installer | Size |
+| --- | --- | ---: |
+| **macOS (Apple Silicon / M1–M4)** | [`rustyKit_0.1.0_aarch64.dmg`](https://github.com/OmkarPujeri/rustykit/releases/latest/download/rustyKit_0.1.0_aarch64.dmg) | 30.5 MiB |
+| **macOS (Intel)** | [`rustyKit_0.1.0_x64.dmg`](https://github.com/OmkarPujeri/rustykit/releases/latest/download/rustyKit_0.1.0_x64.dmg) | 32.1 MiB |
+| **Windows (64-bit, NSIS)** | [`rustyKit_0.1.0_x64-setup.exe`](https://github.com/OmkarPujeri/rustykit/releases/latest/download/rustyKit_0.1.0_x64-setup.exe) | 20.9 MiB |
+| **Windows (64-bit, MSI)** | [`rustyKit_0.1.0_x64_en-US.msi`](https://github.com/OmkarPujeri/rustykit/releases/latest/download/rustyKit_0.1.0_x64_en-US.msi) | 30.4 MiB |
+
+### Homebrew (macOS)
+
+```bash
+brew install --cask omkarpujeri/tap/rustykit
+```
 
 ### One-Line Terminal Install
 
@@ -60,10 +69,10 @@ $p="$env:TEMP\rustyKit-setup.exe"; irm "https://github.com/OmkarPujeri/rustykit/
 ```
 
 > **Unsigned build note:**
-> - **macOS:** If Gatekeeper warns about an unidentified developer, run `xattr -cr /Applications/rustyKit.app` (already included in the one-liners above).
+> - **macOS:** If Gatekeeper warns about an unidentified developer, run `xattr -cr /Applications/rustyKit.app` (already included in the curl one-liners above).
 > - **Windows:** If SmartScreen prompts, click **More info → Run anyway**.
 
-*(Coming soon after public release: `brew install --cask omkarpujeri/tap/rustykit` and Windows `scoop`/`winget` manifests.)*
+*(Coming soon: Windows `scoop` and `winget` manifests.)*
 
 ---
 
@@ -109,7 +118,7 @@ Most tools work out of the box with zero external dependencies. Open **Optional 
 
 | Binary | Enables | macOS | Windows |
 | --- | --- | --- | --- |
-| `ffmpeg` / `ffprobe` | Video editing/conversion (14 tools) & compressed audio encoding (MP3/M4A/OGG/FLAC) | `brew install ffmpeg` | `winget install Gyan.FFmpeg` |
+| `ffmpeg` / `ffprobe` | Video editing/conversion (14 tools) & compressed audio encoding (MP3/M4A/OGG/FLAC; automatically falls back from `libvorbis` to built-in `vorbis`/`libopus` for OGG) | `brew install ffmpeg` | `winget install Gyan.FFmpeg` |
 | `qpdf` | AES-256 PDF password protect, unlock & restrict (4 tools) | `brew install qpdf` | `winget install QPDF.QPDF` |
 | `pdftoppm` (Poppler) | Multi-page PDF → PNG/JPG/WebP, flatten, raster redact & viewer thumbnails | `brew install poppler` | `choco install poppler` |
 
