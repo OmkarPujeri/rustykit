@@ -176,7 +176,7 @@ pub fn generate_noise_wav(
             NoiseColor::Pink => {
                 b0 = 0.99886 * b0 + white * 0.0555179;
                 b1 = 0.99332 * b1 + white * 0.0750759;
-                b2 = 0.96900 * b2 + white * 0.1538520;
+                b2 = 0.96900 * b2 + white * 0.153_852;
                 b3 = 0.86650 * b3 + white * 0.3104856;
                 b4 = 0.55000 * b4 + white * 0.5329522;
                 b5 = -0.7616 * b5 - white * 0.0168980;
@@ -379,7 +379,7 @@ pub fn generate_metronome_wav(
     let mut beat_idx = 0u32;
     let mut pos = 0usize;
     while pos < total_samples {
-        let is_accent = beat_idx % beats_per_bar == 0;
+        let is_accent = beat_idx.is_multiple_of(beats_per_bar);
         let freq = if is_accent { 1600.0 } else { 1000.0 };
         let click_amp = if is_accent { amp } else { amp * 0.7 };
         for i in 0..click_len {

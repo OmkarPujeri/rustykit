@@ -233,8 +233,8 @@ impl WavBuffer {
                 let mut re = 0.0f32;
                 let mut im = 0.0f32;
                 let angle_step = 2.0 * PI * (k as f32) / (window_size as f32);
-                for n in 0..window_size {
-                    let s = mono.get(start + n).copied().unwrap_or(0.0) * hann[n];
+                for (n, &h) in hann.iter().enumerate() {
+                    let s = mono.get(start + n).copied().unwrap_or(0.0) * h;
                     let angle = angle_step * n as f32;
                     re += s * angle.cos();
                     im -= s * angle.sin();
@@ -561,8 +561,12 @@ impl WavBuffer {
                 }
                 let run_len = i - start;
                 if run_len >= min_silent_windows {
-                    for k in (start + 1)..i.saturating_sub(1) {
-                        keep_window[k] = false;
+                    for slot in keep_window
+                        .iter_mut()
+                        .take(i.saturating_sub(1))
+                        .skip(start + 1)
+                    {
+                        *slot = false;
                     }
                     if start == 0 && run_len > 1 {
                         keep_window[0] = false;
