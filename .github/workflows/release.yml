@@ -41,7 +41,7 @@ jobs:
           - **Windows (64-bit):** `*-setup.exe` (NSIS) or `*.msi`
 
           > **First-launch note (unsigned builds):**
-          > - **macOS:** Drag `rustyKit.app` to Applications, then run `xattr -cr /Applications/rustyKit.app` if Gatekeeper warns about an unidentified developer.
+          > - **macOS:** Drag `rustyKit.app` to Applications, then run `xattr -cr /Applications/rustyKit.app` if Gatekeeper warns about an unidentified developer or says `"rustyKit.app" is damaged and can't be opened` (this is normal for unsigned browser downloads — the app is not actually damaged). Or install via Homebrew (`brew install --cask omkarpujeri/tap/rustykit`) or the README `curl` one-liner, which runs `xattr -cr` automatically.
           > - **Windows:** Click **More info → Run anyway** if SmartScreen prompts.
           EOF
           )"
